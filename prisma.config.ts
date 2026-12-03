@@ -1,5 +1,6 @@
 import "dotenv/config";
 import { defineConfig } from "prisma/config";
+import { directDbUrl } from "./src/lib/db-url";
 
 export default defineConfig({
   schema: "prisma/schema.prisma",
@@ -9,6 +10,6 @@ export default defineConfig({
   },
   datasource: {
     // Migration-д pooler-гүй (direct) холболт тохиромжтой. Neon/Vercel үүнийг DATABASE_URL_UNPOOLED гэж өгдөг.
-    url: process.env["DATABASE_URL_UNPOOLED"] || process.env["DATABASE_URL"],
+    url: directDbUrl()?.url,
   },
 });

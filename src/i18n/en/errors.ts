@@ -80,4 +80,7 @@ export const errorsEn: Record<string, string> = {
     "QPay is not configured (QPAY_CLIENT_ID, QPAY_CLIENT_SECRET, QPAY_INVOICE_CODE).",
   "QPay нэхэмжлэх үүссэнгүй": "QPay invoice was not created",
   "Mock горим идэвхгүй": "Mock mode is disabled",
+  "Өгөгдлийн сан холбогдоогүй байна. Админ Vercel дээр Neon өгөгдлийн сан холбох шаардлагатай.": "The database is not connected. The admin needs to connect a Neon database in Vercel.",
+  "Өгөгдлийн сангийн хүснэгтүүд үүсээгүй байна. Vercel дээр Redeploy хийнэ үү.": "Database tables have not been created yet. Please redeploy on Vercel.",
+  "Өгөгдлийн сантай холбогдож чадсангүй. Түр хүлээгээд дахин оролдоно уу.": "Could not reach the database. Please try again shortly.",
 };

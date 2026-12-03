@@ -3,9 +3,10 @@ import "dotenv/config";
 import bcrypt from "bcryptjs";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "../src/generated/prisma/client";
+import { pooledDbUrl } from "../src/lib/db-url";
 import { posItems, seedBookings, seedRooms, seedSales, tours } from "../src/lib/data";
 
-const db = new PrismaClient({ adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL! }) });
+const db = new PrismaClient({ adapter: new PrismaPg({ connectionString: pooledDbUrl()?.url ?? "" }) });
 
 // Локал туршилтын хэрэглэгчид — production-д ашиглахгүй
 const SAMPLE_PASSWORD = "demo1234";
