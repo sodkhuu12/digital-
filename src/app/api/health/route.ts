@@ -22,7 +22,7 @@ export async function GET() {
       await db.$queryRawUnsafe("SELECT 1");
       (out.database as Record<string, unknown>).connected = true;
       try {
-        const [orgs, users] = await Promise.all([db.organization.count(), db.user.count()]);
+        const [orgs, users] = await Promise.all([db.organization.count(), db.user.count(), db.loginAttempt.count()]);
         (out.database as Record<string, unknown>).migrated = true;
         out.counts = { organizations: orgs, users };
       } catch {
