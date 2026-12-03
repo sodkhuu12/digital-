@@ -1,0 +1,211 @@
+// Нүүдэл Cloud — multi-tenant SaaS схем
+// SQLite-аас PostgreSQL руу шилжихдээ provider-ийг "postgresql" болгож,
+// src/lib/db.ts дахь adapter-ийг @prisma/adapter-pg болгоно.
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "sqlite"
+}
+
+model Organization {
+  id        String   @id @default(cuid())
+  name      String
+  slug      String   @unique
+  plan      String   @default("Starter") // Starter | Pro | Enterprise
+  currency  String   @default("MNT")
+  vatRate   Float    @default(0.1)
+  createdAt DateTime @default(now())
+
+  memberships Membership[]
+  rooms       Room[]
+  tours       Tour[]
+  posItems    PosItem[]
+  bookings    Booking[]
+  sales       Sale[]
+  auditLogs   AuditLog[]
+  payments    Payment[]
+}
+
+model User {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  name         String
+  passwordHash String
+  createdAt    DateTime @default(now())
+
+  memberships Membership[]
+  sessions    Session[]
+}
+
+// owner > admin > member
+model Membership {
+  id        String   @id @default(cuid())
+  role      String   @default("member")
+  userId    String
+  orgId     String
+  createdAt DateTime @default(now())
+
+  user User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  org  Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, orgId])
+}
+
+model Session {
+  id        String   @id // токены SHA-256 хэш
+  userId    String
+  orgId     String
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model Room {
+  id       String @id @default(cuid())
+  orgId    String
+  number   String
+  type     String
+  property String
+  price    Int
+  capacity Int
+  status   String @default("Сул")
+
+  org      Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  bookings Booking[]
+
+  @@unique([orgId, number])
+}
+
+model Tour {
+  id          String  @id @default(cuid())
+  orgId       String
+  slug        String
+  title       String
+  location    String
+  days        Int
+  price       Int
+  rating      Float   @default(5)
+  category    String
+  gradient    String  @default("from-sky-400 to-blue-700")
+  emoji       String  @default("🧭")
+  description String
+  includes    String  @default("[]") // JSON массив
+  seats       Int
+  active      Boolean @default(true)
+
+  org      Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  bookings Booking[]
+
+  @@unique([orgId, slug])
+}
+
+model PosItem {
+  id       String  @id @default(cuid())
+  orgId    String
+  name     String
+  price    Int
+  category String
+  emoji    String  @default("📦")
+  active   Boolean @default(true)
+
+  org Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+}
+
+model Booking {
+  id        String   @id @default(cuid())
+  number    Int
+  orgId     String
+  guest     String
+  phone     String
+  email     String   @default("")
+  roomId    String?
+  tourId    String?
+  checkIn   String
+  checkOut  String
+  guests    Int
+  total     Int
+  paid      Int      @default(0)
+  status    String   @default("Хүлээгдэж буй")
+  source    String
+  note      String   @default("")
+  createdAt DateTime @default(now())
+
+  org  Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  room Room?        @relation(fields: [roomId], references: [id], onDelete: SetNull)
+  tour Tour?        @relation(fields: [tourId], references: [id], onDelete: SetNull)
+
+  @@unique([orgId, number])
+}
+
+model Sale {
+  id         String   @id @default(cuid())
+  number     Int
+  orgId      String
+  channel    String // POS | Онлайн
+  method     String
+  customer   String
+  subtotal   Int
+  discount   Int      @default(0)
+  vat        Int      @default(0)
+  total      Int
+  bookingId  String?
+  cashierId  String?
+  createdAt  DateTime @default(now())
+
+  org   Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  items SaleItem[]
+
+  @@unique([orgId, number])
+}
+
+model SaleItem {
+  id     String @id @default(cuid())
+  saleId String
+  name   String
+  qty    Int
+  price  Int
+
+  sale Sale @relation(fields: [saleId], references: [id], onDelete: Cascade)
+}
+
+model AuditLog {
+  id        String   @id @default(cuid())
+  orgId     String
+  userId    String?
+  userName  String
+  action    String
+  detail    String
+  createdAt DateTime @default(now())
+
+  org Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+}
+
+// QPay нэхэмжлэх. Төлөгдсөнийг /v2/payment/check-ээр баталгаажуулсны дараа захиалга/борлуулалт үүснэ.
+model Payment {
+  id         String    @id @default(cuid())
+  orgId      String
+  provider   String    @default("qpay")
+  purpose    String // shop | pos
+  amount     Int
+  status     String    @default("PENDING") // PENDING | PAID | CANCELLED | EXPIRED
+  invoiceId  String?   @unique
+  qrText     String?
+  qrImage    String?
+  shortUrl   String?
+  urls       String    @default("[]") // банкны апп-уудын deeplink (JSON)
+  payload    String // захиалгын мэдээлэл (JSON)
+  saleId     String?
+  providerPaymentId String?
+  createdAt  DateTime  @default(now())
+  paidAt     DateTime?
+  expiresAt  DateTime
+
+  org Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+
+  @@index([orgId, status])
+}

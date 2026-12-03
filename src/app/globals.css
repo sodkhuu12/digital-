@@ -1,26 +1,297 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --color-brand-50: #eef8ff;
+  --color-brand-100: #d9efff;
+  --color-brand-200: #bce2ff;
+  --color-brand-300: #8ecfff;
+  --color-brand-400: #59b3ff;
+  --color-brand-500: #2a8ffb;
+  --color-brand-600: #1a72f0;
+  --color-brand-700: #155bd8;
+  --color-brand-800: #1849ae;
+  --color-brand-900: #1a3f88;
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
-}
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+  --color-ink: #0b1020;
+  --color-surface: var(--surface);
+  --color-page: var(--page);
+  --color-fg: var(--fg);
+
+  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+
+  --animate-fade-up: fade-up 0.7s var(--ease-out-expo) both;
+  --animate-fade-in: fade-in 0.5s ease-out both;
+  --animate-scale-in: scale-in 0.35s var(--ease-out-expo) both;
+  --animate-slide-in: slide-in 0.4s var(--ease-out-expo) both;
+  --animate-float: float 6s ease-in-out infinite;
+  --animate-shimmer: shimmer 1.6s linear infinite;
+  --animate-gradient: gradient 8s ease infinite;
+  --animate-pop: pop 0.5s var(--ease-spring) both;
+  --animate-ping-slow: ping 2.4s cubic-bezier(0, 0, 0.2, 1) infinite;
+  --animate-draw: draw 0.6s 0.15s var(--ease-out-expo) both;
+  --animate-grow: grow 0.9s var(--ease-out-expo) both;
+  --animate-drawer: drawer 0.35s var(--ease-out-expo) both;
+  --animate-page: page-in 0.45s var(--ease-out-expo) both;
+  --animate-blur-in: blur-in 0.9s var(--ease-out-expo) both;
+
+  @keyframes fade-up {
+    from { opacity: 0; transform: translateY(16px); }
+    to { opacity: 1; transform: none; }
+  }
+  @keyframes fade-in {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
+  @keyframes scale-in {
+    from { opacity: 0; transform: scale(0.96) translateY(8px); }
+    to { opacity: 1; transform: none; }
+  }
+  @keyframes slide-in {
+    from { opacity: 0; transform: translateX(24px); }
+    to { opacity: 1; transform: none; }
+  }
+  @keyframes float {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(-10px); }
+  }
+  @keyframes shimmer {
+    from { background-position: -400px 0; }
+    to { background-position: 400px 0; }
+  }
+  @keyframes gradient {
+    0%, 100% { background-position: 0% 50%; }
+    50% { background-position: 100% 50%; }
+  }
+  @keyframes pop {
+    0% { opacity: 0; transform: scale(0.5); }
+    100% { opacity: 1; transform: scale(1); }
+  }
+  @keyframes draw {
+    from { stroke-dashoffset: 48; }
+    to { stroke-dashoffset: 0; }
+  }
+  @keyframes page-in {
+    from { opacity: 0; transform: translateY(8px); filter: blur(2px); }
+    to { opacity: 1; transform: none; filter: none; }
+  }
+  @keyframes blur-in {
+    from { opacity: 0; filter: blur(12px); transform: translateY(12px) scale(0.98); }
+    to { opacity: 1; filter: none; transform: none; }
+  }
+  @keyframes drawer {
+    from { transform: translateX(-100%); }
+    to { transform: none; }
+  }
+  @keyframes grow {
+    from { transform: scaleY(0); }
+    to { transform: scaleY(1); }
   }
 }
 
+:root {
+  color-scheme: light;
+  --surface: #ffffff;
+  --page: #f6f7fb;
+  --fg: #0b1020;
+}
+
+/* Dark: neutral (slate) шкалыг урвуулж, өнгөт 50/100 өнгийг бараан tint болгоно.
+   Ингэснээр бүх компонент нэмэлт dark: классгүйгээр зөв харагдана. */
+.dark {
+  color-scheme: dark;
+  --surface: #10152a;
+  --page: #0a0d1a;
+  --fg: #e9ecf6;
+
+  --color-slate-50: #151b31;
+  --color-slate-100: #1a2139;
+  --color-slate-200: #252e4a;
+  --color-slate-300: #344061;
+  --color-slate-400: #6c7693;
+  --color-slate-500: #8b94ae;
+  --color-slate-600: #a7afc5;
+  --color-slate-700: #c4cad9;
+  --color-slate-800: #dde1ec;
+  --color-slate-900: #eef0f6;
+  --color-slate-950: #f8f9fc;
+
+  --color-brand-50: color-mix(in oklab, #2a8ffb 16%, #10152a);
+  --color-brand-100: color-mix(in oklab, #2a8ffb 28%, #10152a);
+  --color-brand-200: color-mix(in oklab, #2a8ffb 40%, #10152a);
+  --color-brand-600: #2f86f6;
+  --color-brand-700: #8ecfff;
+  --color-brand-800: #bce2ff;
+
+  --color-emerald-50: color-mix(in oklab, #10b981 15%, #10152a);
+  --color-emerald-100: color-mix(in oklab, #10b981 26%, #10152a);
+  --color-emerald-200: color-mix(in oklab, #10b981 38%, #10152a);
+  --color-emerald-600: #34d399;
+  --color-emerald-700: #6ee7b7;
+
+  --color-rose-50: color-mix(in oklab, #f43f5e 15%, #10152a);
+  --color-rose-100: color-mix(in oklab, #f43f5e 26%, #10152a);
+  --color-rose-200: color-mix(in oklab, #f43f5e 38%, #10152a);
+  --color-rose-600: #fb7185;
+  --color-rose-700: #fda4af;
+
+  --color-amber-50: color-mix(in oklab, #f59e0b 15%, #10152a);
+  --color-amber-100: color-mix(in oklab, #f59e0b 26%, #10152a);
+  --color-amber-200: color-mix(in oklab, #f59e0b 38%, #10152a);
+  --color-amber-400: #fbbf24;
+  --color-amber-700: #fcd34d;
+  --color-amber-800: #fde68a;
+
+  --color-violet-50: color-mix(in oklab, #8b5cf6 15%, #10152a);
+  --color-violet-700: #c4b5fd;
+  --color-sky-50: color-mix(in oklab, #0ea5e9 15%, #10152a);
+}
+
+/* Үргэлж бараан хэсгүүд (sidebar г.м) — slate шкалыг анхны утгаар нь үлдээнэ */
+.scale-fixed {
+  --color-slate-200: #e2e8f0;
+  --color-slate-300: #cbd5e1;
+  --color-slate-400: #94a3b8;
+  --color-slate-500: #64748b;
+  --color-brand-300: #8ecfff;
+  --color-brand-400: #59b3ff;
+}
+
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background: var(--page);
+  color: var(--fg);
+  font-feature-settings: "cv11", "ss01";
+}
+
+html.theme-anim,
+html.theme-anim * {
+  transition: background-color 0.35s ease, border-color 0.35s ease, color 0.2s ease !important;
+}
+
+::selection {
+  background: var(--color-brand-200);
+}
+
+@utility card {
+  @apply rounded-2xl border border-slate-200/80 bg-surface shadow-[0_1px_2px_rgba(16,24,40,0.04),0_1px_3px_rgba(16,24,40,0.04)];
+}
+@utility card-hover {
+  @apply relative isolate transition duration-300 ease-out hover:-translate-y-0.5 hover:border-slate-300 hover:shadow-[0_12px_32px_-12px_rgba(16,24,40,0.18)];
+  &::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border-radius: inherit;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.35s ease;
+    background: radial-gradient(320px circle at var(--mx, 50%) var(--my, 50%), color-mix(in oklab, var(--color-brand-500) 10%, transparent), transparent 70%);
+  }
+  &:hover::before {
+    opacity: 1;
+  }
+}
+@utility btn {
+  @apply inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold whitespace-nowrap transition duration-200 active:scale-[0.97] disabled:pointer-events-none disabled:opacity-50;
+}
+@utility btn-primary {
+  @apply btn relative overflow-hidden bg-brand-600 text-white shadow-[0_1px_2px_rgba(16,24,40,0.1),inset_0_1px_0_rgba(255,255,255,0.15)] hover:bg-brand-700 hover:shadow-[0_8px_20px_-6px_rgba(26,114,240,0.55)] dark:hover:bg-brand-500;
+}
+/* Primary товч дээр гялбаа гүйнэ */
+.btn-primary::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  transform: translateX(-120%) skewX(-20deg);
+  background: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.28), transparent);
+  pointer-events: none;
+}
+.btn-primary:hover::after {
+  transition: transform 0.7s var(--ease-out-expo);
+  transform: translateX(120%) skewX(-20deg);
+}
+
+@utility btn-dark {
+  @apply btn bg-fg text-surface hover:opacity-90;
+}
+@utility btn-ghost {
+  @apply btn border border-slate-200 bg-surface text-slate-700 hover:border-slate-300 hover:bg-slate-50;
+}
+@utility input {
+  @apply w-full rounded-xl border border-slate-200 bg-surface px-3.5 py-2.5 text-sm outline-none transition duration-200 placeholder:text-slate-400 hover:border-slate-300 focus:border-brand-500 focus:ring-4 focus:ring-brand-100;
+}
+@utility label {
+  @apply mb-1.5 block text-xs font-medium text-slate-600;
+}
+@utility skeleton {
+  @apply rounded-xl bg-[linear-gradient(90deg,var(--color-slate-100)_0px,var(--color-slate-50)_120px,var(--color-slate-100)_240px)] bg-[length:800px_100%] animate-shimmer;
+}
+@utility text-gradient {
+  @apply bg-gradient-to-r from-brand-600 via-sky-500 to-cyan-400 bg-[length:200%_auto] bg-clip-text text-transparent animate-gradient;
+}
+@utility bg-grid {
+  background-image: linear-gradient(to right, rgb(15 23 42 / 0.05) 1px, transparent 1px),
+    linear-gradient(to bottom, rgb(15 23 42 / 0.05) 1px, transparent 1px);
+  background-size: 44px 44px;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+/* Theme солих — товчноос дугуй хэлбэрээр тархана (View Transitions API) */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+::view-transition-new(root) {
+  z-index: 2;
+}
+
+/* Reveal on scroll */
+[data-reveal] {
+  opacity: 0;
+  transform: translateY(22px);
+  filter: blur(6px);
+  transition: opacity 0.9s var(--ease-out-expo), transform 0.9s var(--ease-out-expo), filter 0.9s var(--ease-out-expo);
+}
+[data-reveal="in"] {
+  opacity: 1;
+  transform: none;
+  filter: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+  [data-reveal] {
+    opacity: 1;
+    transform: none;
+    filter: none;
+  }
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+  }
+}
+
+@media print {
+  body * { visibility: hidden; }
+  .print-area, .print-area * { visibility: visible; }
+  .print-area { position: absolute; inset: 0; }
 }

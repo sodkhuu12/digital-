@@ -1,0 +1,62 @@
+// Олон газар давтагддаг үгс (төлөв, төлбөрийн хэлбэр, ангилал, эрх)
+export const common: Record<string, string> = {
+  // Захиалгын төлөв
+  "Хүлээгдэж буй": "Pending",
+  Баталгаажсан: "Confirmed",
+  Буудалласан: "Checked in",
+  Гарсан: "Checked out",
+  Цуцалсан: "Cancelled",
+  // Өрөөний төлөв
+  Сул: "Available",
+  Захиалгатай: "Occupied",
+  Цэвэрлэгээ: "Cleaning",
+  Засвар: "Maintenance",
+  // Өрөөний төрөл
+  Стандарт: "Standard",
+  Делюкс: "Deluxe",
+  Сюит: "Suite",
+  Гэр: "Ger",
+  Майхан: "Tent",
+  // Суваг
+  Ресепшн: "Front desk",
+  Утас: "Phone",
+  "Онлайн дэлгүүр": "Online store",
+  "Booking.com": "Booking.com",
+  Онлайн: "Online",
+  POS: "POS",
+  // Төлбөрийн хэлбэр
+  Бэлэн: "Cash",
+  Карт: "Card",
+  QPay: "QPay",
+  "Өрөөнд бичих": "Charge to room",
+  // Ангилал
+  Бүгд: "All",
+  Хоол: "Food",
+  Ундаа: "Drinks",
+  Үйлчилгээ: "Services",
+  Бэлэг: "Gifts",
+  "Адал явдал": "Adventure",
+  Амралт: "Leisure",
+  Соёл: "Culture",
+  Аялал: "Tour",
+  // Эрх
+  Эзэмшигч: "Owner",
+  Админ: "Admin",
+  Ажилтан: "Staff",
+  // Түгээмэл
+  Зочин: "Guest",
+  Хадгалах: "Save",
+  Болих: "Cancel",
+  Засах: "Edit",
+  Устгах: "Delete",
+  Хаах: "Close",
+  Нэвтрэх: "Log in",
+  Гарах: "Log out",
+  Нийт: "Total",
+  Дүн: "Subtotal",
+  Хөнгөлөлт: "Discount",
+  НӨАТ: "VAT",
+  "Сонгох": "Select",
+  "— Сонгох —": "— Select —",
+  "Серверийн алдаа гарлаа. Дахин оролдоно уу.": "Server error. Please try again.",
+};

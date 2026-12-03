@@ -1,36 +1,66 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Digital Business: аяллын SaaS (PMS + POS + онлайн дэлгүүр)
 
-## Getting Started
+Next.js 16, Tailwind 4, Prisma 7 (SQLite / PostgreSQL)
 
-First, run the development server:
+## Ажиллуулах
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+npm install
+cp .env.example .env      # DATABASE_URL, APP_URL, QPay тохиргоо
+npm run setup             # өгөгдлийн сангийн migration
+npm run dev               # http://localhost:3000
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Эхний хэрэглэгч `/signup`-аар бүртгүүлэхэд байгууллагын эзэмшигч болно.
+Локал туршилтад түүвэр өгөгдөл хэрэгтэй бол `npm run db:sample` (production-д ажиллахгүй).
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## QPay
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+`src/lib/server/qpay.ts` нь QPay Merchant API v2 (`/v2/auth/token`, `/v2/invoice`, `/v2/payment/check`, `DELETE /v2/invoice/{id}`).
 
-## Learn More
+| Хувьсагч | Утга |
+|---|---|
+| `QPAY_BASE_URL` | `https://merchant.qpay.mn` (sandbox: `https://merchant-sandbox.qpay.mn`) |
+| `QPAY_CLIENT_ID`, `QPAY_CLIENT_SECRET`, `QPAY_INVOICE_CODE` | QPay-ээс (support@qpay.mn) авна |
+| `APP_URL` | Нийтийн https хаяг, callback: `APP_URL/api/qpay/callback?pid=…` |
+| `QPAY_MOCK` | `1` бол QPay руу хүсэлт явахгүй (зөвхөн локал, production-д идэвхгүй) |
 
-To learn more about Next.js, take a look at the following resources:
+Урсгал:
+1. Захиалга "Хүлээгдэж буй" төлөвтэй үүсч суудлыг 20 минут барина. QPay нэхэмжлэх, QR үүснэ.
+2. QPay callback ирэх эсвэл хуудас 3 секунд тутам шалгахад `/v2/payment/check`-ээр баталгаажуулна.
+3. Төлөгдсөн бол захиалга "Баталгаажсан" болж борлуулалт нэг л удаа бүртгэгдэнэ (давхар бүртгэхгүй).
+4. Хугацаа дуусвал эсвэл цуцалбал нэхэмжлэх цуцлагдаж, суудал чөлөөлөгдөнө.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+POS касс дээр "QPay" сонгоход ижил урсгалаар QR гарч, төлбөр ормогц баримт хэвлэгдэнэ.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+> QPay-ийн баримтад нэхэмжлэх болон payment/check-ийн хариуны бүтэц дэлгэрэнгүй тайлбарлагдаагүй тул код `invoice_id, qr_text, qr_image, qPay_shortUrl, urls[]` болон `rows[].payment_status === "PAID"`, `paid_amount`-ийг уншина. Sandbox дээр эхлээд шалгана уу.
 
-## Deploy on Vercel
+## Эрхүүд
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+| | Эзэмшигч | Админ | Ажилтан |
+|---|:-:|:-:|:-:|
+| Захиалга, өрөөний төлөв, POS | ✓ | ✓ | ✓ |
+| Орлого, борлуулалтын тайлан, буцаалт | ✓ | ✓ | — |
+| Захиалга/өрөө устгах, өрөө нэмэх | ✓ | ✓ | — |
+| Аялал, POS бараа удирдах | ✓ | ✓ | — |
+| Баг: ажилтан нэмэх/хасах | ✓ | ✓ | — |
+| Админ/Эзэмшигч томилох, эрх солих | ✓ | — | — |
+| Багц, төлбөр | ✓ | — | — |
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Эрхийг `src/lib/permissions.ts`-д тодорхойлсон. Server action бүр `authorize()`-оор серверт шалгадаг, UI зөвхөн нуудаг.
+
+## Бүтэц
+
+- `src/app/(auth)`: нэвтрэх, бүртгүүлэх (бүртгүүлсэн хүн owner болно)
+- `src/app/admin`: удирдлагын самбар (dashboard, bookings, rooms, pos, sales, catalog, team, settings)
+- `src/app/shop/[slug]`: байгууллага бүрийн нийтийн онлайн дэлгүүр
+- `src/app/actions`: server actions (эрх шалгалт, zod validation, audit log)
+- `src/lib/server`: DB client, session auth (bcrypt, httpOnly cookie, DB session)
+- `prisma/`: схем, migration, seed
+
+## Production руу гаргах
+
+1. PostgreSQL: `prisma/schema.prisma`-д `provider = "postgresql"` болгож, `npm i @prisma/adapter-pg pg` суулгаад `src/lib/server/db.ts`-д `PrismaPg` adapter ашиглана. Migration-оо дахин үүсгэнэ.
+2. QPay: `.env`-д мерчантын мэдээлэл, `APP_URL`-д нийтийн https хаяг, `QPAY_MOCK=0`.
+3. И-мэйл илгээх (баталгаажуулалт, урилга): Resend / SMTP.
+4. Нэвтрэлтийн оролдлогын хязгаарыг олон сервер дээр ажиллуулах бол Redis-д хадгална.
