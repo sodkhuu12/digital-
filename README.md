@@ -61,8 +61,9 @@ POS касс дээр "QPay" сонгоход ижил урсгалаар QR г�
 ## Vercel дээр байршуулах
 
 1. Vercel → төсөл → **Storage → Create Database → Neon (Postgres)** → төсөлдөө Connect. `DATABASE_URL`, `DATABASE_URL_UNPOOLED` автоматаар нэмэгдэнэ.
-2. **Settings → Environment Variables**: `APP_URL=https://<таны-домэйн>`, QPay ашиглах бол `QPAY_BASE_URL`, `QPAY_CLIENT_ID`, `QPAY_CLIENT_SECRET`, `QPAY_INVOICE_CODE`, `QPAY_MOCK=0`.
+2. **Settings → Environment Variables**: `APP_URL=https://<таны-домэйн>`, анхны админ: `ADMIN_EMAIL`, `ADMIN_PASSWORD` (8+ тэмдэгт), QPay ашиглах бол `QPAY_BASE_URL`, `QPAY_CLIENT_ID`, `QPAY_CLIENT_SECRET`, `QPAY_INVOICE_CODE`, `QPAY_MOCK=0`.
 3. **Redeploy**. Build үед `vercel-build` скрипт `prisma migrate deploy`-г ажиллуулж хүснэгтүүдийг үүсгэнэ.
-4. `/signup`-аар бүртгүүлсэн хүн байгууллагын эзэмшигч болно.
+4. `ADMIN_EMAIL`/`ADMIN_PASSWORD` өгсөн бол тэр бүртгэл эзэмшигч болж үүснэ (байгаа бүртгэлийг дарж бичихгүй). Эсвэл `/signup`-аар бүртгүүлсэн хүн эзэмшигч болно.
+5. Шалгах: `https://<таны-домэйн>/api/health` → `"ok": true`.
 
 Нэвтрэлтийн оролдлогын хязгаар санах ойд хадгалагддаг (serverless инстанс бүрт тусдаа). Илүү хатуу хамгаалалт хэрэгтэй бол Redis (Upstash) ашиглана.
