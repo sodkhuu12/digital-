@@ -4,6 +4,7 @@ import { PrefsProvider } from "@/components/prefs";
 import { themeScript } from "@/i18n/theme-script";
 import { Toaster } from "@/components/toast";
 import { getLocale, getT, getTheme } from "@/i18n/server";
+import { siteUrl } from "@/lib/site";
 import "./globals.css";
 
 const geistSans = Geist({ variable: "--font-geist-sans", subsets: ["latin", "cyrillic"] });
@@ -11,9 +12,16 @@ const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"]
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getT();
+  const title = t("Digital Business — Аялал жуулчлалын удирдлагын платформ");
+  const description = t("Зочид буудал, гэр бааз, аяллын компанид зориулсан PMS, POS касс, онлайн дэлгүүр, QPay төлбөр — нэг платформд.");
   return {
-    title: { default: t("Digital Business — Аялал жуулчлалын удирдлагын платформ"), template: "%s · Digital Business" },
-    description: t("Зочид буудал, гэр бааз, аяллын компанид зориулсан PMS, POS касс, онлайн дэлгүүр, QPay төлбөр — нэг платформд."),
+    metadataBase: new URL(siteUrl()),
+    title: { default: title, template: "%s · Digital Business" },
+    description,
+    applicationName: "Digital Business",
+    openGraph: { type: "website", siteName: "Digital Business", title, description, url: "/", locale: "mn_MN" },
+    twitter: { card: "summary_large_image", title, description },
+    formatDetection: { telephone: false },
   };
 }
 

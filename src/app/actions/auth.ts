@@ -5,11 +5,10 @@ import { z } from "zod";
 import { audit, createSession, destroySession, getCurrentUser, hashPassword, verifyPassword } from "@/lib/server/auth";
 import { db, DbNotConfiguredError } from "@/lib/server/db";
 import { getT } from "@/i18n/server";
+import { clearAttempts, clientIp, isLimited, recordAttempt } from "@/lib/server/rate-limit";
 
 export type FormState = { error?: string; ok?: string; fields?: Record<string, string> } | undefined;
 
-// Энгийн brute-force хамгаалалт (нэг серверийн хувьд). Олон инстанцад Redis ашиглана.
-const attempts = new Map<string, { n: number; until: number }>();
 
 const loginSchema = z.object({
   email: z.string().trim().toLowerCase().email("И-мэйл буруу байна"),
@@ -31,20 +30,22 @@ export async function login(_: FormState, form: FormData): Promise<FormState> {
   if (!parsed.success) return { error: t(parsed.error.issues[0].message), fields: { email: String(form.get("email") ?? "") } };
   const { email, password } = parsed.data;
 
-  const a = attempts.get(email);
-  if (a && a.n >= 5 && a.until > Date.now()) return { error: t("Олон удаа буруу оролдлоо. 5 минутын дараа дахин оролдоно уу."), fields: { email } };
-
   let target = "/admin";
   try {
+    // Brute-force хамгаалалт: нэг и-мэйлд 15 минутад 5, нэг IP-д 30 буруу оролдлого
+    const ipKey = `ip:${await clientIp()}`;
+    if ((await isLimited([email], 5, 15)) || (await isLimited([ipKey], 30, 15)))
+      return { error: t("Олон удаа буруу оролдлоо. 15 минутын дараа дахин оролдоно уу."), fields: { email } };
+
     const user = await db.user.findUnique({ where: { email }, include: { memberships: { orderBy: { createdAt: "asc" } } } });
     const ok = user
       ? await verifyPassword(password, user.passwordHash)
       : await verifyPassword(password, "$2a$12$invalidinvalidinvalidinvalidinvalidinvalidinvalidinvali");
     if (!user || !ok) {
-      attempts.set(email, { n: (a?.n ?? 0) + 1, until: Date.now() + 5 * 60_000 });
+      await recordAttempt([email, ipKey]);
       return { error: t("И-мэйл эсвэл нууц үг буруу байна"), fields: { email } };
     }
-    attempts.delete(email);
+    await clearAttempts(email);
     const membership = user.memberships[0];
     if (!membership) return { error: t("Таны бүртгэл ямар ч байгууллагад хамааралгүй байна"), fields: { email } };
 
@@ -79,6 +80,10 @@ export async function signup(_: FormState, form: FormData): Promise<FormState> {
   const d = parsed.data;
 
   try {
+    // Спам бүртгэлээс хамгаалах: нэг IP-ээс цагт 5 байгууллага
+    const signupKey = `signup:${await clientIp()}`;
+    if (await isLimited([signupKey], 5, 60)) return { error: t("Хэт олон бүртгэл үүсгэлээ. Түр хүлээгээд дахин оролдоно уу."), fields };
+    await recordAttempt([signupKey]);
     if (await db.user.findUnique({ where: { email: d.email } })) return { error: t("Энэ и-мэйлээр бүртгэл үүссэн байна"), fields };
     if (await db.organization.findUnique({ where: { slug: d.slug } })) return { error: t("Энэ дэлгүүрийн хаяг аль хэдийн авсан байна"), fields };
 

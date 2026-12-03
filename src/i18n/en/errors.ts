@@ -3,7 +3,8 @@ export const errorsEn: Record<string, string> = {
   // Эрх, нэвтрэлт
   "Нэвтрэх шаардлагатай": "Please log in",
   "Танд энэ үйлдлийг хийх эрх байхгүй": "You don't have permission to do this",
-  "Олон удаа буруу оролдлоо. 5 минутын дараа дахин оролдоно уу.": "Too many failed attempts. Please try again in 5 minutes.",
+  "Олон удаа буруу оролдлоо. 15 минутын дараа дахин оролдоно уу.": "Too many failed attempts. Please try again in 15 minutes.",
+  "Хэт олон бүртгэл үүсгэлээ. Түр хүлээгээд дахин оролдоно уу.": "Too many sign-ups. Please wait a while and try again.",
   "И-мэйл эсвэл нууц үг буруу байна": "Incorrect email or password",
   "Таны бүртгэл ямар ч байгууллагад хамааралгүй байна": "Your account doesn't belong to any organization",
   "Энэ и-мэйлээр бүртгэл үүссэн байна": "An account with this email already exists",

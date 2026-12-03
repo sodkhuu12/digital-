@@ -14,6 +14,7 @@ const groups: { title: string; links: { href: string; label: string; icon: IconN
     title: "Үйл ажиллагаа",
     links: [
       { href: "/admin", label: "Хянах самбар", icon: "dashboard", perm: "dashboard.view" },
+      { href: "/admin/calendar", label: "Календарь", icon: "calendar", perm: "bookings.manage" },
       { href: "/admin/bookings", label: "Захиалга", icon: "calendar", perm: "bookings.manage" },
       { href: "/admin/rooms", label: "Өрөө / Гэр", icon: "bed", perm: "rooms.manage" },
       { href: "/admin/pos", label: "POS касс", icon: "pos", perm: "pos.use" },

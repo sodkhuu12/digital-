@@ -250,4 +250,10 @@ export const publicEn: Record<string, string> = {
   Франц: "France",
   "Их Британи": "United Kingdom",
   Бусад: "Other",
+  "Үйлчилгээний нөхцөл": "Terms",
+  Нууцлал: "Privacy",
+  "Бүртгүүлснээр та": "By signing up you agree to the",
+  болон: "and",
+  "Нууцлалын бодлого": "Privacy Policy",
+  "-ыг зөвшөөрнө.": ".",
 };

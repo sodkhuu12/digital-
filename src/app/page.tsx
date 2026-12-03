@@ -284,6 +284,8 @@ export default async function Home() {
             <a href="#features" className="hover:text-fg">{t("Боломжууд")}</a>
             <a href="#pricing" className="hover:text-fg">{t("Үнэ")}</a>
             <Link href="/shop" className="hover:text-fg">{t("Дэлгүүрүүд")}</Link>
+            <Link href="/terms" className="hover:text-fg">{t("Үйлчилгээний нөхцөл")}</Link>
+            <Link href="/privacy" className="hover:text-fg">{t("Нууцлал")}</Link>
           </nav>
           <p>© 2026 {t("Digital Business")}</p>
         </div>

@@ -4,7 +4,8 @@ import { requireUser } from "@/lib/server/auth";
 import { db } from "@/lib/server/db";
 import { BookingsClient } from "./client";
 
-export default async function BookingsPage() {
+export default async function BookingsPage({ searchParams }: PageProps<"/admin/bookings">) {
+  const { q } = await searchParams;
   const user = await requireUser("bookings.manage");
   const orgId = user.org.id;
   const t = await getT();
@@ -15,6 +16,7 @@ export default async function BookingsPage() {
   ]);
   return (
     <BookingsClient
+      initialQuery={typeof q === "string" ? q.slice(0, 60) : ""}
       canDelete={can(user.role, "bookings.delete")}
       rooms={rooms.map((r) => ({ id: r.id, number: r.number, type: r.type, property: r.property, price: r.price, capacity: r.capacity, status: r.status }))}
       tours={tours.map((tr) => ({ id: tr.id, title: tr.title, days: tr.days, price: tr.price }))}

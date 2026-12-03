@@ -2,6 +2,7 @@ import "server-only";
 import { db } from "./db";
 import { audit } from "./auth";
 import { cancelInvoice, checkInvoice, createInvoice } from "./qpay";
+import { siteUrl } from "@/lib/site";
 
 export const PAYMENT_TTL_MIN = 20;
 
@@ -23,7 +24,7 @@ export type PosPayload = {
 };
 type Payload = ShopPayload | PosPayload;
 
-const appUrl = () => (process.env.APP_URL ?? "http://localhost:3000").replace(/\/$/, "");
+const appUrl = siteUrl;
 
 export async function nextSaleNumber(tx: Pick<typeof db, "sale">, orgId: string) {
   const last = await tx.sale.findFirst({ where: { orgId }, orderBy: { number: "desc" }, select: { number: true } });

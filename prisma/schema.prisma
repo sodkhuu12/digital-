@@ -209,3 +209,12 @@ model Payment {
 
   @@index([orgId, status])
 }
+
+// Нэвтрэх оролдлого — serverless олон инстанц дээр ч brute-force хамгаалалт ажиллана
+model LoginAttempt {
+  id        String   @id @default(cuid())
+  key       String // и-мэйл эсвэл "ip:<хаяг>"
+  createdAt DateTime @default(now())
+
+  @@index([key, createdAt])
+}

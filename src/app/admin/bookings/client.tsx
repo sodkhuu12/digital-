@@ -29,10 +29,10 @@ type Form = {
   checkIn: string; checkOut: string; guests: number; paid: number; source: (typeof sources)[number]; note: string;
 };
 
-export function BookingsClient({ bookings, rooms, tours, canDelete }: { bookings: Row[]; rooms: RoomOpt[]; tours: TourOpt[]; canDelete: boolean }) {
+export function BookingsClient({ bookings, rooms, tours, canDelete, initialQuery = "" }: { bookings: Row[]; rooms: RoomOpt[]; tours: TourOpt[]; canDelete: boolean; initialQuery?: string }) {
   const t = useT();
   const [filter, setFilter] = useState<string>("Бүгд");
-  const [q, setQ] = useState("");
+  const [q, setQ] = useState(initialQuery);
   const [open, setOpen] = useState(false);
   const [form, setForm] = useState<Form | null>(null);
   const [payFor, setPayFor] = useState<Row | null>(null);

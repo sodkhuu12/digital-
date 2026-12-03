@@ -42,6 +42,10 @@ export default function SignupPage() {
         </div>
         {state?.error && <Alert>{state.error}</Alert>}
         <button className="btn-primary w-full py-3" disabled={pending}>{pending ? t("Үүсгэж байна…") : t("Бүртгүүлэх · 14 хоног үнэгүй")}</button>
+        <p className="text-center text-xs text-slate-500">
+          {t("Бүртгүүлснээр та")} <Link href="/terms" className="underline hover:text-fg">{t("Үйлчилгээний нөхцөл")}</Link> {t("болон")}{" "}
+          <Link href="/privacy" className="underline hover:text-fg">{t("Нууцлалын бодлого")}</Link>{t("-ыг зөвшөөрнө.")}
+        </p>
         <p className="text-center text-xs text-slate-500">{t("Та байгууллагын")} <b>{t("Эзэмшигч (owner)")}</b> {t("эрхтэй болно.")}</p>
       </form>
     </>
