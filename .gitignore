@@ -46,3 +46,6 @@ next-env.d.ts
 /prisma/*.db*
 /src/generated
 !.env.example
+
+# Локал хөгжүүлэлтийн өгөгдлийн сан (npm run db:local)
+/.pglite

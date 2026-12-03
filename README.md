@@ -11,6 +11,14 @@ npm run setup             # өгөгдлийн сангийн migration
 npm run dev               # http://localhost:3000
 ```
 
+Postgres суулгаагүй бол локал өгөгдлийн санг тусдаа терминалд асаана (өгөгдөл `.pglite/` хавтсанд хадгалагдана):
+
+```bash
+npm run db:local          # 127.0.0.1:5433 дээр PostgreSQL-тэй нийцтэй сервер
+```
+
+`.env`: `DATABASE_URL="postgresql://postgres:postgres@127.0.0.1:5433/postgres?sslmode=disable"` (`DATABASE_URL_UNPOOLED` ижил).
+
 Эхний хэрэглэгч `/signup`-аар бүртгүүлэхэд байгууллагын эзэмшигч болно.
 Локал туршилтад түүвэр өгөгдөл хэрэгтэй бол `npm run db:sample` (production-д ажиллахгүй).
 

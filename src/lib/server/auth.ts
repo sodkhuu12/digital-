@@ -6,6 +6,7 @@ import { redirect } from "next/navigation";
 import { cache } from "react";
 import { can, type Permission, type Role } from "@/lib/permissions";
 import { db } from "./db";
+import { pooledDbUrl } from "@/lib/db-url";
 
 export const SESSION_COOKIE = "nc_session";
 const SESSION_DAYS = 30;
@@ -49,6 +50,8 @@ export type CurrentUser = {
 export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
   const token = (await cookies()).get(SESSION_COOKIE)?.value;
   if (!token) return null;
+  // Өгөгдлийн сан холбогдоогүй үед хуудас унахгүй — нэвтрээгүй гэж үзнэ (нэвтрэх маягт алдааг харуулна)
+  if (!pooledDbUrl()) return null;
   const session = await db.session.findUnique({ where: { id: sha256(token) }, include: { user: true } });
   if (!session || session.expiresAt < new Date()) return null;
   const membership = await db.membership.findUnique({
