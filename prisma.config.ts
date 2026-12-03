@@ -8,6 +8,7 @@ export default defineConfig({
     seed: "tsx prisma/seed.ts",
   },
   datasource: {
-    url: process.env["DATABASE_URL"],
+    // Migration-д pooler-гүй (direct) холболт тохиромжтой. Neon/Vercel үүнийг DATABASE_URL_UNPOOLED гэж өгдөг.
+    url: process.env["DATABASE_URL_UNPOOLED"] || process.env["DATABASE_URL"],
   },
 });

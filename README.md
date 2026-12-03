@@ -1,12 +1,12 @@
 # Digital Business: аяллын SaaS (PMS + POS + онлайн дэлгүүр)
 
-Next.js 16, Tailwind 4, Prisma 7 (SQLite / PostgreSQL)
+Next.js 16, Tailwind 4, Prisma 7 + PostgreSQL
 
 ## Ажиллуулах
 
 ```bash
 npm install
-cp .env.example .env      # DATABASE_URL, APP_URL, QPay тохиргоо
+cp .env.example .env      # DATABASE_URL (PostgreSQL), APP_URL, QPay тохиргоо
 npm run setup             # өгөгдлийн сангийн migration
 npm run dev               # http://localhost:3000
 ```
@@ -58,9 +58,11 @@ POS касс дээр "QPay" сонгоход ижил урсгалаар QR г�
 - `src/lib/server`: DB client, session auth (bcrypt, httpOnly cookie, DB session)
 - `prisma/`: схем, migration, seed
 
-## Production руу гаргах
+## Vercel дээр байршуулах
 
-1. PostgreSQL: `prisma/schema.prisma`-д `provider = "postgresql"` болгож, `npm i @prisma/adapter-pg pg` суулгаад `src/lib/server/db.ts`-д `PrismaPg` adapter ашиглана. Migration-оо дахин үүсгэнэ.
-2. QPay: `.env`-д мерчантын мэдээлэл, `APP_URL`-д нийтийн https хаяг, `QPAY_MOCK=0`.
-3. И-мэйл илгээх (баталгаажуулалт, урилга): Resend / SMTP.
-4. Нэвтрэлтийн оролдлогын хязгаарыг олон сервер дээр ажиллуулах бол Redis-д хадгална.
+1. Vercel → төсөл → **Storage → Create Database → Neon (Postgres)** → төсөлдөө Connect. `DATABASE_URL`, `DATABASE_URL_UNPOOLED` автоматаар нэмэгдэнэ.
+2. **Settings → Environment Variables**: `APP_URL=https://<таны-домэйн>`, QPay ашиглах бол `QPAY_BASE_URL`, `QPAY_CLIENT_ID`, `QPAY_CLIENT_SECRET`, `QPAY_INVOICE_CODE`, `QPAY_MOCK=0`.
+3. **Redeploy**. Build үед `vercel-build` скрипт `prisma migrate deploy`-г ажиллуулж хүснэгтүүдийг үүсгэнэ.
+4. `/signup`-аар бүртгүүлсэн хүн байгууллагын эзэмшигч болно.
+
+Нэвтрэлтийн оролдлогын хязгаар санах ойд хадгалагддаг (serverless инстанс бүрт тусдаа). Илүү хатуу хамгаалалт хэрэгтэй бол Redis (Upstash) ашиглана.

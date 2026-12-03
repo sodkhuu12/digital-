@@ -1,8 +1,7 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  // Нэвтрэлт (cookie) ашигладаг тул admin хуудсууд динамик рендерлэгдэнэ
-  serverExternalPackages: ["better-sqlite3"],
+  serverExternalPackages: ["pg"],
   turbopack: {
     rules: {
       "*.css": {
