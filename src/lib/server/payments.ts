@@ -113,6 +113,12 @@ export async function expirePayment(paymentId: string, status: "EXPIRED" | "CANC
   if (claim.count && p.purpose === "shop") {
     const payload = JSON.parse(p.payload) as ShopPayload;
     await db.booking.updateMany({ where: { id: { in: payload.bookingIds }, paid: 0 }, data: { status: "Цуцалсан" } });
+    // Түр барьсан өрөөг чөлөөлнө
+    const held = await db.booking.findMany({ where: { id: { in: payload.bookingIds }, roomId: { not: null }, status: "Цуцалсан" }, select: { roomId: true } });
+    for (const { roomId } of held) {
+      const other = await db.booking.count({ where: { roomId, status: { in: ["Хүлээгдэж буй", "Баталгаажсан", "Буудалласан"] } } });
+      if (!other) await db.room.updateMany({ where: { id: roomId!, status: "Захиалгатай" }, data: { status: "Сул" } });
+    }
   }
   if (claim.count && p.invoiceId) await cancelInvoice(p.invoiceId);
   return db.payment.findUnique({ where: { id: p.id } });
