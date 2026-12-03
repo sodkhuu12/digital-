@@ -13,7 +13,7 @@ export default async function TeamPage() {
     <TeamClient
       me={{ id: user.id, role: user.role }}
       canManage={can(user.role, "team.manage")}
-      members={members.map((m) => ({ id: m.id, userId: m.userId, name: m.user.name, email: m.user.email, role: m.role as "owner" | "admin" | "member", since: m.createdAt.toISOString().slice(0, 10) }))}
+      members={members.map((m) => ({ id: m.id, userId: m.userId, name: m.user.name, email: m.user.email, role: m.role as "owner" | "admin" | "member", since: m.createdAt.toISOString().slice(0, 10), title: m.title }))}
       logs={logs.map((l) => ({ id: l.id, user: l.userName, action: l.action, detail: l.detail, at: l.createdAt.toISOString() }))}
     />
   );

@@ -112,7 +112,7 @@ export function CatalogClient({ tours, items, shopSlug }: { tours: Tour[]; items
             </div>
             <div className="grid grid-cols-4 gap-3">
               <div><label className="label">{t("Өдөр")}</label><input type="number" min={1} className="input" value={tour.days} onChange={(e) => setTour({ ...tour, days: Number(e.target.value) })} /></div>
-              <div className="col-span-2"><label className="label">{t("Үнэ / хүн (₮)")}</label><input type="number" min={1} step={1000} className="input" value={tour.price} onChange={(e) => setTour({ ...tour, price: Number(e.target.value) })} /></div>
+              <div className="col-span-2"><label className="label">{t("Үнэ / хүн (₮)")}</label><input type="number" min={1} className="input" value={tour.price} onChange={(e) => setTour({ ...tour, price: Number(e.target.value) })} /></div>
               <div><label className="label">{t("Суудал")}</label><input type="number" min={1} className="input" value={tour.seats} onChange={(e) => setTour({ ...tour, seats: Number(e.target.value) })} /></div>
             </div>
             <div>
@@ -142,7 +142,7 @@ export function CatalogClient({ tours, items, shopSlug }: { tours: Tour[]; items
               <div><label className="label">{t("Эможи")}</label><input className="input text-center" value={item.emoji} onChange={(e) => setItem({ ...item, emoji: e.target.value })} /></div>
             </div>
             <div className="grid grid-cols-2 gap-3">
-              <div><label className="label">{t("Үнэ (₮)")}</label><input type="number" min={1} step={500} className="input" value={item.price} onChange={(e) => setItem({ ...item, price: Number(e.target.value) })} /></div>
+              <div><label className="label">{t("Үнэ (₮)")}</label><input type="number" min={1} className="input" value={item.price} onChange={(e) => setItem({ ...item, price: Number(e.target.value) })} /></div>
               <div><label className="label">{t("Ангилал")}</label><select className="input" value={item.category} onChange={(e) => setItem({ ...item, category: e.target.value as Item["category"] })}>{itemCats.map((c) => <option key={c} value={c}>{t(c)}</option>)}</select></div>
             </div>
             <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={item.active} onChange={(e) => setItem({ ...item, active: e.target.checked })} className="accent-brand-600" /> {t("POS-д идэвхтэй")}</label>

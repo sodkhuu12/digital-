@@ -1,11 +1,13 @@
 "use client";
 
+import Link from "next/link";
 import { useState, type FormEvent } from "react";
 import { createBooking, deleteBooking, recordPayment, setBookingStatus } from "@/app/actions/ops";
 import { Modal, PageHeader, statusTone } from "@/components/ui";
 import { useT } from "@/components/prefs";
 import { useAction } from "@/components/use-action";
 import { fmt, nightsBetween } from "@/lib/data";
+import { applyDiscount, quoteRoom, type RateRule } from "@/lib/rates";
 
 type RoomOpt = { id: string; number: string; type: string; property: string; price: number; capacity: number; status: string };
 type TourOpt = { id: string; title: string; days: number; price: number };
@@ -15,7 +17,8 @@ type Row = {
 };
 
 const statuses = ["Хүлээгдэж буй", "Баталгаажсан", "Буудалласан", "Гарсан", "Цуцалсан"] as const;
-const sources = ["Ресепшн", "Утас", "Онлайн дэлгүүр", "Booking.com"] as const;
+const sources = ["Ресепшн", "Утас", "Онлайн дэлгүүр", "Booking.com", "Airbnb", "Аяллын агент"] as const;
+const payMethods = ["Бэлэн", "Карт", "Шилжүүлэг", "QPay"] as const;
 const pill: Record<string, string> = {
   amber: "bg-amber-50 text-amber-700 ring-amber-600/20",
   blue: "bg-brand-50 text-brand-700 ring-brand-600/20",
@@ -27,9 +30,12 @@ const pill: Record<string, string> = {
 type Form = {
   guest: string; phone: string; email: string; kind: "room" | "tour"; roomId: string; tourId: string;
   checkIn: string; checkOut: string; guests: number; paid: number; source: (typeof sources)[number]; note: string;
+  group: boolean; roomIds: string[]; groupName: string; promoCode: string; payMethod: (typeof payMethods)[number];
 };
 
-export function BookingsClient({ bookings, rooms, tours, canDelete, initialQuery = "" }: { bookings: Row[]; rooms: RoomOpt[]; tours: TourOpt[]; canDelete: boolean; initialQuery?: string }) {
+export function BookingsClient({ bookings, rooms, tours, canDelete, initialQuery = "", rates = [], promos = [] }: {
+  bookings: Row[]; rooms: RoomOpt[]; tours: TourOpt[]; canDelete: boolean; initialQuery?: string; rates?: RateRule[]; promos?: { code: string; percent: number }[];
+}) {
   const t = useT();
   const [filter, setFilter] = useState<string>("Бүгд");
   const [q, setQ] = useState(initialQuery);
@@ -49,6 +55,7 @@ export function BookingsClient({ bookings, rooms, tours, canDelete, initialQuery
     setForm({
       guest: "", phone: "", email: "", kind: "room", roomId: rooms.find((r) => r.status === "Сул")?.id ?? "",
       tourId: tours[0]?.id ?? "", checkIn: today, checkOut: tomorrow, guests: 2, paid: 0, source: "Ресепшн", note: "",
+      group: false, roomIds: [], groupName: "", promoCode: "", payMethod: "Бэлэн",
     });
     create.setError("");
     setOpen(true);
@@ -57,12 +64,17 @@ export function BookingsClient({ bookings, rooms, tours, canDelete, initialQuery
   const room = rooms.find((r) => r.id === form?.roomId);
   const tour = tours.find((t) => t.id === form?.tourId);
   const nights = form?.checkIn && form.checkOut && form.checkOut > form.checkIn ? nightsBetween(form.checkIn, form.checkOut) : 0;
-  const total = !form ? 0 : form.kind === "room" ? (room?.price ?? 0) * nights : (tour?.price ?? 0) * form.guests;
+  const picked = !form ? [] : form.group ? rooms.filter((r) => form.roomIds.includes(r.id)) : room ? [room] : [];
+  const gross = !form ? 0 : form.kind === "room" ? (nights ? picked.reduce((a, r) => a + quoteRoom(r, form.checkIn, form.checkOut, rates).total, 0) : 0) : (tour?.price ?? 0) * form.guests;
+  const promo = promos.find((p) => p.code === form?.promoCode.trim().toUpperCase());
+  const total = gross - (promo ? applyDiscount(gross, promo.percent) : 0);
+  const toggleRoom = (id: string) => form && set("roomIds", form.roomIds.includes(id) ? form.roomIds.filter((x) => x !== id) : [...form.roomIds, id]);
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
     if (!form) return;
-    create.exec(() => createBooking(form), () => setOpen(false), t("Захиалга үүслээ"));
+    const { group, ...rest } = form;
+    create.exec(() => createBooking({ ...rest, roomIds: group ? form.roomIds : [] }), () => setOpen(false), t("Захиалга үүслээ"));
   };
 
   const list = bookings.filter(
@@ -104,7 +116,7 @@ export function BookingsClient({ bookings, rooms, tours, canDelete, initialQuery
               <tr key={b.id} className="hover:bg-slate-50/60">
                 <td className="px-4 py-3 font-mono text-xs">BK-{b.number}</td>
                 <td className="px-4 py-3">
-                  <p className="font-medium">{b.guest}</p>
+                  <Link href={`/admin/bookings/${b.id}`} className="font-medium text-fg hover:text-brand-600 hover:underline">{b.guest}</Link>
                   <p className="text-xs text-slate-500">{b.phone} · {t("{n} хүн", { n: b.guests })}</p>
                 </td>
                 <td className="px-4 py-3">{b.label}</td>
@@ -172,7 +184,30 @@ export function BookingsClient({ bookings, rooms, tours, canDelete, initialQuery
                 <input type="email" className="input" value={form.email} onChange={(e) => set("email", e.target.value)} />
               </div>
             </div>
-            {form.kind === "room" ? (
+            {form.kind === "room" && (
+              <label className="flex items-center gap-2 text-sm">
+                <input type="checkbox" checked={form.group} onChange={(e) => set("group", e.target.checked)} /> {t("Групп захиалга (олон өрөө)")}
+              </label>
+            )}
+            {form.kind === "room" && form.group ? (
+              <div className="space-y-3">
+                <div>
+                  <label className="label">{t("Группын нэр")}</label>
+                  <input className="input" value={form.groupName} onChange={(e) => set("groupName", e.target.value)} placeholder={t("Жишээ: Хурлын баг")} />
+                </div>
+                <div>
+                  <label className="label">{t("Өрөөнүүд")} ({form.roomIds.length})</label>
+                  <div className="grid max-h-48 grid-cols-2 gap-1.5 overflow-y-auto rounded-xl border border-slate-200 p-2 sm:grid-cols-3">
+                    {rooms.map((r) => (
+                      <label key={r.id} className={`flex cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 text-xs ${form.roomIds.includes(r.id) ? "bg-brand-50 text-brand-700" : "hover:bg-slate-50"}`}>
+                        <input type="checkbox" checked={form.roomIds.includes(r.id)} onChange={() => toggleRoom(r.id)} />
+                        <span><b>{r.number}</b> · {t(r.type)} · {r.capacity}👤</span>
+                      </label>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            ) : form.kind === "room" ? (
               <div>
                 <label className="label">{t("Өрөө")} *</label>
                 <select className="input" value={form.roomId} onChange={(e) => set("roomId", e.target.value)}>
@@ -214,8 +249,20 @@ export function BookingsClient({ bookings, rooms, tours, canDelete, initialQuery
                 </select>
               </div>
               <div>
+                <label className="label">{t("Урамшууллын код")}</label>
+                <input className="input uppercase" value={form.promoCode} onChange={(e) => set("promoCode", e.target.value)} placeholder="—" />
+              </div>
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div>
                 <label className="label">{t("Урьдчилгаа (₮)")}</label>
                 <input type="number" min={0} step={1000} className="input" value={form.paid} onChange={(e) => set("paid", Number(e.target.value))} />
+              </div>
+              <div>
+                <label className="label">{t("Төлбөрийн хэлбэр")}</label>
+                <select className="input" value={form.payMethod} onChange={(e) => set("payMethod", e.target.value as Form["payMethod"])}>
+                  {payMethods.map((m) => <option key={m} value={m}>{t(m)}</option>)}
+                </select>
               </div>
             </div>
             <div>
@@ -224,7 +271,9 @@ export function BookingsClient({ bookings, rooms, tours, canDelete, initialQuery
             </div>
             <div className="flex items-center justify-between rounded-xl bg-slate-50 p-4">
               <span className="text-sm text-slate-600">
-                {form.kind === "room" ? t("{n} шөнө × {price}", { n: nights, price: fmt(room?.price ?? 0) }) : t("{n} хүн × {price}", { n: form.guests, price: fmt(tour?.price ?? 0) })}
+                {form.kind === "room" ? t("{n} шөнө · {r} өрөө", { n: nights, r: picked.length }) : t("{n} хүн × {price}", { n: form.guests, price: fmt(tour?.price ?? 0) })}
+                {promo && <span className="ml-2 text-emerald-600">−{promo.percent}%</span>}
+                {form.promoCode && !promo && <span className="ml-2 text-rose-600">{t("Код олдсонгүй")}</span>}
               </span>
               <span className="text-lg font-bold">{fmt(total)}</span>
             </div>

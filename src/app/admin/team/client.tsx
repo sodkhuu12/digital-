@@ -2,13 +2,14 @@
 
 import { useState, type FormEvent } from "react";
 import { addMember, changeRole, removeMember } from "@/app/actions/ops";
+import { setMemberTitle } from "@/app/actions/pms";
 import { useT } from "@/components/prefs";
 import { Modal, PageHeader } from "@/components/ui";
 import { fmtDateTime } from "@/lib/data";
 import { useAction } from "@/components/use-action";
 import { canAssignRole, permissionLabel, permissionTable, roleLabel, roleRank, type Role } from "@/lib/permissions";
 
-type Member = { id: string; userId: string; name: string; email: string; role: Role; since: string };
+type Member = { id: string; userId: string; name: string; email: string; role: Role; since: string; title: string };
 type Log = { id: string; user: string; action: string; detail: string; at: string };
 const roles: Role[] = ["owner", "admin", "member"];
 const roleStyle: Record<Role, string> = {
@@ -54,6 +55,14 @@ export function TeamClient({ me, members, logs, canManage }: { me: { id: string;
                   <td className="px-4 py-3">
                     <p className="font-medium">{m.name} {isMe && <span className="text-xs text-slate-400">{t("(та)")}</span>}</p>
                     <p className="text-xs text-slate-500">{m.email}</p>
+                    {canManage ? (
+                      <button
+                        className="mt-0.5 text-xs text-brand-600 hover:underline"
+                        onClick={() => { const v = prompt(t("Албан тушаал"), m.title); if (v !== null) row.exec(() => setMemberTitle(m.id, v), undefined, t("Хадгаллаа")); }}
+                      >
+                        {m.title || `+ ${t("Албан тушаал")}`}
+                      </button>
+                    ) : m.title && <p className="mt-0.5 text-xs text-slate-600">{m.title}</p>}
                   </td>
                   <td className="px-4 py-3">
                     {editable ? (

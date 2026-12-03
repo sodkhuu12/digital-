@@ -17,26 +17,27 @@ const series = [
 const short = (n: number, t: T) => (n >= 1e6 ? t("{n}сая", { n: (n / 1e6).toFixed(1) }) : n >= 1e3 ? t("{n}мян", { n: Math.round(n / 1e3) }) : String(n));
 
 /** Овоолсон баганан график — 7 хоногийн орлого суваг тус бүрээр */
-export function RevenueChart({ days }: { days: Day[] }) {
+export function RevenueChart({ days, title = "Сүүлийн 7 хоногийн орлого" }: { days: Day[]; title?: string }) {
   const t = useT();
   const [hover, setHover] = useState<number | null>(null);
   const totals = days.map((d) => Math.max(0, d.pms) + Math.max(0, d.online) + Math.max(0, d.pos));
   const max = Math.max(...totals, 1);
   const sum = totals.reduce((a, b) => a + b, 0);
   const ticks = [1, 0.5, 0].map((f) => Math.round(max * f));
+  const dense = days.length > 14;
 
   return (
     <div>
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <p className="text-sm text-slate-500">{t("Сүүлийн 7 хоногийн орлого")}</p>
+          <p className="text-sm text-slate-500">{t(title)}</p>
           <p className="text-3xl font-semibold tracking-tight tabular-nums"><CountUp value={sum} kind="money" /></p>
         </div>
         <div className="flex gap-4 text-xs text-slate-500">
           {series.map((s) => <span key={s.key} className="flex items-center gap-1.5"><span className={`size-2 rounded-full ${s.dot}`} />{t(s.label)}</span>)}
         </div>
       </div>
-      <div className="relative mt-6 grid grid-cols-[48px_1fr] gap-2">
+      <div className="relative mt-6 grid grid-cols-[48px_minmax(0,1fr)] gap-2">
         <div className="flex h-56 flex-col justify-between text-right text-[11px] tabular-nums text-slate-400">
           {ticks.map((v) => <span key={v}>{short(v, t)}</span>)}
         </div>
@@ -44,17 +45,17 @@ export function RevenueChart({ days }: { days: Day[] }) {
           <div className="absolute inset-0 flex flex-col justify-between">
             {ticks.map((v) => <div key={v} className="border-t border-dashed border-slate-200" />)}
           </div>
-          <div className="relative flex h-full items-end gap-3">
+          <div className={`relative flex h-full items-end ${dense ? "gap-[3px]" : "gap-3"}`}>
             {days.map((d, i) => (
               <div
                 key={d.date}
-                className="group relative flex h-full flex-1 cursor-default flex-col justify-end"
+                className="group relative flex h-full min-w-0 flex-1 cursor-default flex-col justify-end"
                 onMouseEnter={() => setHover(i)}
                 onMouseLeave={() => setHover(null)}
               >
                 <div
-                  className="flex origin-bottom animate-grow flex-col-reverse overflow-hidden rounded-lg transition-opacity duration-200"
-                  style={{ height: `${(totals[i] / max) * 100}%`, animationDelay: `${i * 70}ms`, opacity: hover === null || hover === i ? 1 : 0.45 }}
+                  className={`flex origin-bottom animate-grow flex-col-reverse overflow-hidden transition-opacity duration-200 ${dense ? "rounded-sm" : "rounded-lg"}`}
+                  style={{ height: `${(totals[i] / max) * 100}%`, animationDelay: `${i * (dense ? 20 : 70)}ms`, opacity: hover === null || hover === i ? 1 : 0.45 }}
                 >
                   {series.map((s) => {
                     const v = Math.max(0, d[s.key]);
@@ -76,8 +77,12 @@ export function RevenueChart({ days }: { days: Day[] }) {
           </div>
         </div>
         <div />
-        <div className="flex gap-3">
-          {days.map((d, i) => <span key={d.date} className={`flex-1 text-center text-[11px] ${hover === i ? "font-medium text-fg" : "text-slate-400"}`}>{d.label}</span>)}
+        <div className={`flex ${dense ? "gap-[3px]" : "gap-3"}`}>
+          {days.map((d, i) => (
+            <span key={d.date} className={`min-w-0 flex-1 text-center ${dense ? "text-[9px]" : "text-[11px]"} ${hover === i ? "font-medium text-fg" : "text-slate-400"}`}>
+              {dense && i % 2 === 1 && hover !== i ? "" : d.label}
+            </span>
+          ))}
         </div>
       </div>
     </div>

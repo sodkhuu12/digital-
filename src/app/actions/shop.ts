@@ -1,5 +1,6 @@
 "use server";
 
+import { upsertGuest } from "@/lib/server/pms";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { fmtDateTime } from "@/lib/data";
@@ -61,10 +62,11 @@ export async function shopCheckout(input: z.input<typeof schema>): Promise<Check
       let n = last?.number ?? 1000;
       const bookingIds: string[] = [];
       const numbers: number[] = [];
+      const guestId = await upsertGuest(tx, org.id, { name: d.name, phone: d.phone, email: d.email });
       for (const { t, l, end } of prepared) {
         const b = await tx.booking.create({
           data: {
-            orgId: org.id, number: ++n, guest: d.name, phone: d.phone, email: d.email, tourId: t.id, checkIn: l.date, checkOut: end,
+            orgId: org.id, number: ++n, guest: d.name, phone: d.phone, email: d.email, guestId, tourId: t.id, checkIn: l.date, checkOut: end,
             guests: l.qty, total: t.price * l.qty, paid: 0, status: "Хүлээгдэж буй", source: "Онлайн дэлгүүр",
             note: [d.country, d.note, "QPay төлбөр хүлээгдэж буй"].filter(Boolean).join(" · "),
           },

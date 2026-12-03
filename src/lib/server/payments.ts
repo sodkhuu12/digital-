@@ -92,7 +92,10 @@ export async function settlePayment(paymentId: string) {
     if (payload.kind === "shop") {
       for (const id of payload.bookingIds) {
         const b = await tx.booking.findUnique({ where: { id } });
-        if (b) await tx.booking.update({ where: { id }, data: { paid: b.total, status: "Баталгаажсан" } });
+        if (!b) continue;
+        await tx.booking.update({ where: { id }, data: { paid: b.total, status: "Баталгаажсан" } });
+        if (b.total > b.paid)
+          await tx.folioEntry.create({ data: { orgId: p.orgId, bookingId: id, kind: "payment", description: "Онлайн төлбөр", amount: b.total - b.paid, method: "QPay", userName: "QPay" } });
       }
     }
     return tx.payment.update({ where: { id: p.id }, data: { saleId: sale.id } });

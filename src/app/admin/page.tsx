@@ -22,12 +22,18 @@ export default async function Dashboard({ searchParams }: PageProps<"/admin">) {
 
   const { today, weekAgo, days } = dashboardWindow();
 
-  const [rooms, bookings, sales, pendingQpay] = await Promise.all([
+  const [rooms, bookings, sales, pendingQpay, openTickets, stock, newToday] = await Promise.all([
     db.room.findMany({ where: { orgId } }),
     db.booking.findMany({ where: { orgId }, orderBy: { createdAt: "desc" }, include: { room: true, tour: true } }),
     finance ? db.sale.findMany({ where: { orgId }, orderBy: { createdAt: "desc" }, include: { items: true } }) : Promise.resolve([]),
     finance ? db.payment.count({ where: { orgId, status: "PENDING" } }) : Promise.resolve(0),
+    db.maintenanceTicket.count({ where: { orgId, status: { not: "Дууссан" } } }),
+    db.inventoryItem.findMany({ where: { orgId }, select: { qty: true, minQty: true } }),
+    db.booking.count({ where: { orgId, createdAt: { gte: new Date(`${today}T00:00:00+08:00`) } } }),
   ]);
+  const lowStock = stock.filter((i) => i.qty <= i.minQty).length;
+  const free = rooms.filter((r) => r.status === "Сул").length;
+  const dirty = rooms.filter((r) => r.hkStatus !== "Цэвэр").length;
 
   const occupied = rooms.filter((r) => r.status === "Захиалгатай").length;
   const occupancy = rooms.length ? Math.round((occupied / rooms.length) * 100) : 0;
@@ -76,6 +82,24 @@ export default async function Dashboard({ searchParams }: PageProps<"/admin">) {
         ) : (
           <Stat delay={180} accent="amber" icon="🧹" label={t("Цэвэрлэх өрөө")} value={<CountUp value={roomParts[2].value} />} />
         )}
+      </div>
+
+      <div className="mt-4 grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
+        {[
+          finance && { href: "/admin/reports", k: t("Өнөөдрийн орлого"), v: fmt(days[6].pos + days[6].online + days[6].pms), c: "text-emerald-600" },
+          { href: "/admin/bookings", k: t("Өнөөдрийн шинэ захиалга"), v: String(newToday), c: "text-brand-600" },
+          { href: "/admin/calendar", k: t("Сул өрөө"), v: `${free} / ${rooms.length}`, c: "text-fg" },
+          { href: "/admin/housekeeping", k: t("Цэвэрлэх өрөө"), v: String(dirty), c: dirty ? "text-rose-600" : "text-fg" },
+          { href: "/admin/maintenance", k: t("Нээлттэй засвар"), v: String(openTickets), c: openTickets ? "text-amber-600" : "text-fg" },
+          { href: "/admin/inventory", k: t("Нөөц багассан"), v: String(lowStock), c: lowStock ? "text-rose-600" : "text-fg" },
+        ]
+          .filter((x): x is { href: string; k: string; v: string; c: string } => !!x)
+          .map((x, i) => (
+            <Link key={x.href} href={x.href} className="card card-hover animate-fade-up p-4" style={{ animationDelay: `${200 + i * 40}ms` }}>
+              <p className="text-xs text-slate-500">{x.k}</p>
+              <p className={`mt-1 text-lg font-semibold tabular-nums ${x.c}`}>{x.v}</p>
+            </Link>
+          ))}
       </div>
 
       <div className="mt-6 grid gap-6 xl:grid-cols-3">

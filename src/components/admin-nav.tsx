@@ -14,17 +14,30 @@ const groups: { title: string; links: { href: string; label: string; icon: IconN
     title: "Үйл ажиллагаа",
     links: [
       { href: "/admin", label: "Хянах самбар", icon: "dashboard", perm: "dashboard.view" },
+      { href: "/admin/front-desk", label: "Front Desk", icon: "desk", perm: "bookings.manage" },
       { href: "/admin/calendar", label: "Календарь", icon: "calendar", perm: "bookings.manage" },
-      { href: "/admin/bookings", label: "Захиалга", icon: "calendar", perm: "bookings.manage" },
-      { href: "/admin/rooms", label: "Өрөө / Гэр", icon: "bed", perm: "rooms.manage" },
-      { href: "/admin/pos", label: "POS касс", icon: "pos", perm: "pos.use" },
+      { href: "/admin/bookings", label: "Захиалга", icon: "box", perm: "bookings.manage" },
+      { href: "/admin/housekeeping", label: "Цэвэрлэгээ", icon: "broom", perm: "housekeeping.manage" },
+      { href: "/admin/maintenance", label: "Засвар", icon: "wrench", perm: "maintenance.manage" },
     ],
   },
   {
-    title: "Бизнес",
+    title: "Борлуулалт",
     links: [
+      { href: "/admin/pos", label: "Ресторан / POS", icon: "pos", perm: "pos.use" },
+      { href: "/admin/billing", label: "Нэхэмжлэх, төлбөр", icon: "wallet", perm: "folio.manage" },
       { href: "/admin/sales", label: "Борлуулалт", icon: "chart", perm: "sales.view" },
-      { href: "/admin/catalog", label: "Аялал, бараа", icon: "box", perm: "catalog.manage" },
+      { href: "/admin/reports", label: "Тайлан", icon: "report", perm: "reports.view" },
+    ],
+  },
+  {
+    title: "Удирдлага",
+    links: [
+      { href: "/admin/rooms", label: "Өрөө / Гэр", icon: "bed", perm: "rooms.manage" },
+      { href: "/admin/guests", label: "Зочид (CRM)", icon: "guest", perm: "guests.manage" },
+      { href: "/admin/rates", label: "Үнэ, багц", icon: "tag", perm: "rates.manage" },
+      { href: "/admin/inventory", label: "Агуулах", icon: "stock", perm: "inventory.use" },
+      { href: "/admin/catalog", label: "Аялал, бараа", icon: "store", perm: "catalog.manage" },
       { href: "/admin/team", label: "Баг, эрх", icon: "users", perm: "team.view" },
       { href: "/admin/settings", label: "Тохиргоо", icon: "settings", perm: "dashboard.view" },
     ],
@@ -46,7 +59,7 @@ function NavLinks({ role, onNavigate }: { role: Role; onNavigate?: () => void })
             <p className="mb-2 px-3 text-[11px] font-medium uppercase tracking-wider text-slate-500">{t(g.title)}</p>
             <div className="space-y-0.5">
               {links.map((l) => {
-                const active = l.href === "/admin" ? path === "/admin" : path.startsWith(l.href);
+                const active = l.href === "/admin" ? path === "/admin" : path === l.href || path.startsWith(`${l.href}/`);
                 const Icon = icons[l.icon];
                 return (
                   <Link

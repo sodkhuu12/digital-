@@ -27,7 +27,16 @@ export type Permission =
   | "settings.manage"
   | "billing.manage"
   | "audit.view"
-  | "org.delete";
+  | "org.delete"
+  | "guests.manage"
+  | "housekeeping.manage"
+  | "maintenance.manage"
+  | "folio.manage"
+  | "rates.manage"
+  | "inventory.use"
+  | "inventory.manage"
+  | "expenses.manage"
+  | "reports.view";
 
 const matrix: Record<Permission, Role[]> = {
   "dashboard.view": ["owner", "admin", "member"],
@@ -46,6 +55,15 @@ const matrix: Record<Permission, Role[]> = {
   "billing.manage": ["owner"],
   "audit.view": ["owner", "admin"],
   "org.delete": ["owner"],
+  "guests.manage": ["owner", "admin", "member"],
+  "housekeeping.manage": ["owner", "admin", "member"],
+  "maintenance.manage": ["owner", "admin", "member"],
+  "folio.manage": ["owner", "admin", "member"],
+  "rates.manage": ["owner", "admin"],
+  "inventory.use": ["owner", "admin", "member"],
+  "inventory.manage": ["owner", "admin"],
+  "expenses.manage": ["owner", "admin"],
+  "reports.view": ["owner", "admin"],
 };
 
 export const can = (role: Role | undefined, p: Permission) => !!role && matrix[p].includes(role);
@@ -77,4 +95,13 @@ export const permissionLabel: Record<Permission, string> = {
   "billing.manage": "Багц, төлбөр",
   "audit.view": "Үйлдлийн түүх",
   "org.delete": "Байгууллага устгах",
+  "guests.manage": "Зочны бүртгэл (CRM)",
+  "housekeeping.manage": "Өрөө цэвэрлэгээ",
+  "maintenance.manage": "Засвар, эвдрэлийн бүртгэл",
+  "folio.manage": "Зочны тооцоо, нэмэлт төлбөр",
+  "rates.manage": "Үнэ, багц, хөнгөлөлт",
+  "inventory.use": "Агуулахаас зарлагадах",
+  "inventory.manage": "Агуулах удирдах",
+  "expenses.manage": "Зардал бүртгэх",
+  "reports.view": "Тайлан, шинжилгээ",
 };

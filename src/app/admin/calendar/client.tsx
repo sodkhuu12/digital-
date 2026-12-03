@@ -12,7 +12,7 @@ type ListProps = { title: string; rows: Row[]; empty: string; action: string; to
 function List({ title, rows, empty, action, tone, pending, onAct }: ListProps) {
   const t = useT();
   return (
-    <div className="card animate-fade-up">
+    <div className="card animate-fade-up p-5">
       <div className="mb-3 flex items-center justify-between">
         <h2 className="font-semibold text-fg">{title}</h2>
         <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${tone}`}>{rows.length}</span>

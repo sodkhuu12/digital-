@@ -12,13 +12,18 @@ datasource db {
 }
 
 model Organization {
-  id        String   @id @default(cuid())
-  name      String
-  slug      String   @unique
-  plan      String   @default("Starter") // Starter | Pro | Enterprise
-  currency  String   @default("MNT")
-  vatRate   Float    @default(0.1)
-  createdAt DateTime @default(now())
+  id           String   @id @default(cuid())
+  name         String
+  slug         String   @unique
+  plan         String   @default("Starter") // Starter | Pro | Enterprise
+  currency     String   @default("MNT")
+  vatRate      Float    @default(0.1)
+  phone        String   @default("")
+  email        String   @default("")
+  address      String   @default("")
+  checkInTime  String   @default("14:00")
+  checkOutTime String   @default("12:00")
+  createdAt    DateTime @default(now())
 
   memberships Membership[]
   rooms       Room[]
@@ -28,6 +33,14 @@ model Organization {
   sales       Sale[]
   auditLogs   AuditLog[]
   payments    Payment[]
+  guestsList  Guest[]
+  folio       FolioEntry[]
+  ratePlans   RatePlan[]
+  promos      Promo[]
+  inventory   InventoryItem[]
+  stockMoves  StockMove[]
+  tickets     MaintenanceTicket[]
+  expenses    Expense[]
 }
 
 model User {
@@ -45,6 +58,7 @@ model User {
 model Membership {
   id        String   @id @default(cuid())
   role      String   @default("member")
+  title     String   @default("") // албан тушаал
   userId    String
   orgId     String
   createdAt DateTime @default(now())
@@ -66,17 +80,23 @@ model Session {
 }
 
 model Room {
-  id       String @id @default(cuid())
-  orgId    String
-  number   String
-  type     String
-  property String
-  price    Int
-  capacity Int
-  status   String @default("Сул")
+  id          String   @id @default(cuid())
+  orgId       String
+  number      String
+  type        String
+  property    String
+  price       Int
+  capacity    Int
+  status      String   @default("Сул")
+  // Housekeeping: Цэвэр | Бохир | Шалгах
+  hkStatus    String   @default("Цэвэр")
+  hkAssignee  String   @default("")
+  hkNote      String   @default("")
+  hkUpdatedAt DateTime @default(now())
 
-  org      Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  org      Organization        @relation(fields: [orgId], references: [id], onDelete: Cascade)
   bookings Booking[]
+  tickets  MaintenanceTicket[]
 
   @@unique([orgId, number])
 }
@@ -133,29 +153,36 @@ model Booking {
   status    String   @default("Хүлээгдэж буй")
   source    String
   note      String   @default("")
+  guestId   String?
+  groupName String   @default("")
+  discount  Int      @default(0)
+  promoCode String   @default("")
   createdAt DateTime @default(now())
 
-  org  Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
-  room Room?        @relation(fields: [roomId], references: [id], onDelete: SetNull)
-  tour Tour?        @relation(fields: [tourId], references: [id], onDelete: SetNull)
+  org         Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  room        Room?        @relation(fields: [roomId], references: [id], onDelete: SetNull)
+  tour        Tour?        @relation(fields: [tourId], references: [id], onDelete: SetNull)
+  guestRecord Guest?       @relation(fields: [guestId], references: [id], onDelete: SetNull)
+  folio       FolioEntry[]
 
   @@unique([orgId, number])
+  @@index([orgId, checkIn])
 }
 
 model Sale {
-  id         String   @id @default(cuid())
-  number     Int
-  orgId      String
-  channel    String // POS | Онлайн
-  method     String
-  customer   String
-  subtotal   Int
-  discount   Int      @default(0)
-  vat        Int      @default(0)
-  total      Int
-  bookingId  String?
-  cashierId  String?
-  createdAt  DateTime @default(now())
+  id        String   @id @default(cuid())
+  number    Int
+  orgId     String
+  channel   String // POS | Онлайн
+  method    String
+  customer  String
+  subtotal  Int
+  discount  Int      @default(0)
+  vat       Int      @default(0)
+  total     Int
+  bookingId String?
+  cashierId String?
+  createdAt DateTime @default(now())
 
   org   Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
   items SaleItem[]
@@ -187,23 +214,23 @@ model AuditLog {
 
 // QPay нэхэмжлэх. Төлөгдсөнийг /v2/payment/check-ээр баталгаажуулсны дараа захиалга/борлуулалт үүснэ.
 model Payment {
-  id         String    @id @default(cuid())
-  orgId      String
-  provider   String    @default("qpay")
-  purpose    String // shop | pos
-  amount     Int
-  status     String    @default("PENDING") // PENDING | PAID | CANCELLED | EXPIRED
-  invoiceId  String?   @unique
-  qrText     String?
-  qrImage    String?
-  shortUrl   String?
-  urls       String    @default("[]") // банкны апп-уудын deeplink (JSON)
-  payload    String // захиалгын мэдээлэл (JSON)
-  saleId     String?
+  id                String    @id @default(cuid())
+  orgId             String
+  provider          String    @default("qpay")
+  purpose           String // shop | pos
+  amount            Int
+  status            String    @default("PENDING") // PENDING | PAID | CANCELLED | EXPIRED
+  invoiceId         String?   @unique
+  qrText            String?
+  qrImage           String?
+  shortUrl          String?
+  urls              String    @default("[]") // банкны апп-уудын deeplink (JSON)
+  payload           String // захиалгын мэдээлэл (JSON)
+  saleId            String?
   providerPaymentId String?
-  createdAt  DateTime  @default(now())
-  paidAt     DateTime?
-  expiresAt  DateTime
+  createdAt         DateTime  @default(now())
+  paidAt            DateTime?
+  expiresAt         DateTime
 
   org Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
 
@@ -217,4 +244,135 @@ model LoginAttempt {
   createdAt DateTime @default(now())
 
   @@index([key, createdAt])
+}
+
+// ───────────── CRM ─────────────
+model Guest {
+  id          String   @id @default(cuid())
+  orgId       String
+  name        String
+  phone       String
+  email       String   @default("")
+  country     String   @default("")
+  document    String   @default("") // паспорт / регистр
+  preferences String   @default("") // хүсэлт, сонголт
+  notes       String   @default("")
+  vip         Boolean  @default(false)
+  createdAt   DateTime @default(now())
+
+  org      Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  bookings Booking[]
+
+  @@unique([orgId, phone])
+}
+
+// Зочны тооцоо (folio): charge | payment | refund
+model FolioEntry {
+  id          String   @id @default(cuid())
+  orgId       String
+  bookingId   String
+  kind        String
+  description String
+  amount      Int
+  method      String   @default("")
+  userName    String   @default("")
+  createdAt   DateTime @default(now())
+
+  org     Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  booking Booking      @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+
+  @@index([orgId, createdAt])
+}
+
+// ───────────── Үнэ, багц, хөнгөлөлт ─────────────
+model RatePlan {
+  id        String  @id @default(cuid())
+  orgId     String
+  name      String
+  roomType  String // "*" = бүх төрөл
+  startDate String
+  endDate   String // оролцуулна
+  price     Int // шөнийн үнэ
+  includes  String  @default("") // багцад орсон үйлчилгээ
+  active    Boolean @default(true)
+
+  org Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+}
+
+model Promo {
+  id      String  @id @default(cuid())
+  orgId   String
+  code    String
+  percent Int
+  validTo String  @default("")
+  active  Boolean @default(true)
+  uses    Int     @default(0)
+
+  org Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+
+  @@unique([orgId, code])
+}
+
+// ───────────── Агуулах ─────────────
+model InventoryItem {
+  id       String @id @default(cuid())
+  orgId    String
+  name     String
+  category String
+  unit     String
+  qty      Float  @default(0)
+  minQty   Float  @default(0)
+  cost     Int    @default(0) // нэгжийн өртөг
+
+  org   Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  moves StockMove[]
+}
+
+model StockMove {
+  id        String   @id @default(cuid())
+  orgId     String
+  itemId    String
+  type      String // in | out | adjust
+  qty       Float
+  note      String   @default("")
+  userName  String   @default("")
+  createdAt DateTime @default(now())
+
+  org  Organization  @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  item InventoryItem @relation(fields: [itemId], references: [id], onDelete: Cascade)
+}
+
+// ───────────── Засвар үйлчилгээ ─────────────
+model MaintenanceTicket {
+  id          String    @id @default(cuid())
+  orgId       String
+  roomId      String?
+  title       String
+  description String    @default("")
+  priority    String    @default("Энгийн") // Бага | Энгийн | Яаралтай
+  status      String    @default("Нээлттэй") // Нээлттэй | Хийгдэж буй | Дууссан
+  assignee    String    @default("")
+  cost        Int       @default(0)
+  blocksRoom  Boolean   @default(false)
+  createdAt   DateTime  @default(now())
+  resolvedAt  DateTime?
+
+  org  Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  room Room?        @relation(fields: [roomId], references: [id], onDelete: SetNull)
+}
+
+// ───────────── Зардал ─────────────
+model Expense {
+  id          String   @id @default(cuid())
+  orgId       String
+  date        String
+  category    String
+  description String
+  amount      Int
+  userName    String   @default("")
+  createdAt   DateTime @default(now())
+
+  org Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+
+  @@index([orgId, date])
 }

@@ -53,9 +53,15 @@ async function main() {
   }
 
   for (const b of seedBookings) {
+    const phone = b.phone.replace(/\s+/g, "");
+    const guest = await db.guest.upsert({
+      where: { orgId_phone: { orgId: org.id, phone } },
+      update: {},
+      create: { orgId: org.id, name: b.guest, phone, email: b.email, vip: b.total > 2_000_000 },
+    });
     await db.booking.create({
       data: {
-        orgId: org.id, number: Number(b.id.split("-")[1]), guest: b.guest, phone: b.phone, email: b.email,
+        orgId: org.id, number: Number(b.id.split("-")[1]), guest: b.guest, phone: b.phone, email: b.email, guestId: guest.id,
         roomId: b.roomId ? roomIds[b.roomId] : null, tourId: b.tourId ? tourIds[b.tourId] : null,
         checkIn: b.checkIn, checkOut: b.checkOut, guests: b.guests, total: b.total, paid: b.paid, status: b.status, source: b.source,
       },
@@ -73,6 +79,41 @@ async function main() {
     });
   }
 
+  // Шинэ модулиудын түүвэр
+  const year = new Date().getFullYear();
+  await db.ratePlan.createMany({
+    data: [
+      { orgId: org.id, name: "Зуны оргил улирал", roomType: "*", startDate: `${year}-06-15`, endDate: `${year}-08-31`, price: 260_000, includes: "Өглөөний цай" },
+      { orgId: org.id, name: "Шинэ жил", roomType: "*", startDate: `${year}-12-29`, endDate: `${year + 1}-01-02`, price: 220_000, includes: "Баярын оройн зоог" },
+    ],
+  });
+  await db.promo.createMany({ data: [{ orgId: org.id, code: "WELCOME10", percent: 10 }, { orgId: org.id, code: "WINTER15", percent: 15, validTo: `${year + 1}-02-28` }] });
+  await db.inventoryItem.createMany({
+    data: [
+      { orgId: org.id, name: "Ариун цэврийн цаас", category: "Ариун цэвэр", unit: "ш", qty: 48, minQty: 30, cost: 1_200 },
+      { orgId: org.id, name: "Шампунь (жижиг)", category: "Ариун цэвэр", unit: "ш", qty: 12, minQty: 20, cost: 900 },
+      { orgId: org.id, name: "Цагаан даавуу", category: "Цагаан хэрэглэл", unit: "ком", qty: 40, minQty: 15, cost: 45_000 },
+      { orgId: org.id, name: "Ундны ус 0.5л", category: "Ундаа", unit: "ш", qty: 120, minQty: 48, cost: 700 },
+      { orgId: org.id, name: "Мах", category: "Хүнс", unit: "кг", qty: 18.5, minQty: 10, cost: 22_000 },
+      { orgId: org.id, name: "Түлээ", category: "Түлш", unit: "боодол", qty: 6, minQty: 10, cost: 8_000 },
+    ],
+  });
+  const firstRoom = Object.values(roomIds)[0];
+  await db.maintenanceTicket.createMany({
+    data: [
+      { orgId: org.id, roomId: firstRoom, title: "Халуун ус сул гарч байна", priority: "Яаралтай", assignee: "Ганбаа" },
+      { orgId: org.id, title: "Зуухны яндан цэвэрлэх", priority: "Энгийн", status: "Хийгдэж буй" },
+      { orgId: org.id, title: "Wi-Fi роутер солих", priority: "Бага", status: "Дууссан", cost: 180_000, resolvedAt: new Date() },
+    ],
+  });
+  const today = new Date().toISOString().slice(0, 10);
+  await db.expense.createMany({
+    data: [
+      { orgId: org.id, date: today, category: "Хүнс", description: "Гал тогооны бараа", amount: 650_000, userName: "Систем" },
+      { orgId: org.id, date: today, category: "Ашиглалт", description: "Цахилгаан", amount: 420_000, userName: "Систем" },
+    ],
+  });
+  await db.room.updateMany({ where: { orgId: org.id, status: "Цэвэрлэгээ" }, data: { hkStatus: "Бохир" } });
   await db.auditLog.create({ data: { orgId: org.id, userName: "Систем", action: "seed", detail: "Түүвэр өгөгдөл үүсгэв" } });
   console.log(`✓ Түүвэр байгууллага "${org.name}" үүслээ. Нэвтрэх: ${users.map((u) => u.email).join(", ")}`);
 }

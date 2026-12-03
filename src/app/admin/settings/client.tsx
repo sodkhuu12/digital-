@@ -1,7 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import { changePassword, changePlan, updateOrg } from "@/app/actions/ops";
+import { changePassword, changePlan } from "@/app/actions/ops";
+import { renameProperty, updateOrgDetails } from "@/app/actions/pms";
+import { LangSwitch } from "@/components/prefs";
 import { useT } from "@/components/prefs";
 import { useToast } from "@/components/toast";
 import { PageHeader } from "@/components/ui";
@@ -9,16 +11,16 @@ import { useAction } from "@/components/use-action";
 import { fmt, plans } from "@/lib/data";
 
 type Props = {
-  org: { name: string; slug: string; plan: string; vatPct: number };
+  org: { name: string; slug: string; plan: string; vatPct: number; currency: string; phone: string; email: string; address: string; checkInTime: string; checkOutTime: string };
+  properties: { name: string; rooms: number }[];
   me: { name: string; email: string; roleLabel: string };
   canOrg: boolean;
   canBilling: boolean;
   qpay: { enabled: boolean; mock: boolean; host: string; callback: string };
 };
 
-export function SettingsClient({ org, me, canOrg, canBilling, qpay }: Props) {
-  const [name, setName] = useState(org.name);
-  const [vat, setVat] = useState(org.vatPct);
+export function SettingsClient({ org, me, canOrg, canBilling, qpay, properties }: Props) {
+  const [o, setO] = useState({ name: org.name, vatPct: org.vatPct, currency: org.currency as "MNT", phone: org.phone, email: org.email, address: org.address, checkInTime: org.checkInTime, checkOutTime: org.checkOutTime });
   const [pw, setPw] = useState({ current: "", next: "" });
   const toast = useToast();
   const t = useT();
@@ -46,15 +48,46 @@ export function SettingsClient({ org, me, canOrg, canBilling, qpay }: Props) {
         <section className={`card p-6 ${canOrg ? "" : "opacity-60"}`}>
           <h2 className="font-semibold">{t("Байгууллага")}</h2>
           <p className="mt-1 text-sm text-slate-500">{t("Онлайн дэлгүүр:")} <a className="text-brand-600 hover:underline" href={`/shop/${org.slug}`} target="_blank">/shop/{org.slug}</a></p>
-          <form className="mt-5 space-y-3" onSubmit={(e) => { e.preventDefault(); orgA.exec(() => updateOrg({ name, vatPct: vat }), () => setSaved(t("Байгууллагын тохиргоо хадгалагдлаа."))); }}>
+          <form className="mt-5 space-y-3" onSubmit={(e) => { e.preventDefault(); orgA.exec(() => updateOrgDetails(o), () => setSaved(t("Байгууллагын тохиргоо хадгалагдлаа."))); }}>
             <fieldset disabled={!canOrg} className="space-y-3">
-              <div><label className="label">{t("Нэр")}</label><input className="input" value={name} onChange={(e) => setName(e.target.value)} /></div>
-              <div><label className="label">{t("НӨАТ (%)")}</label><input type="number" min={0} max={30} className="input" value={vat} onChange={(e) => setVat(Number(e.target.value))} /></div>
+              <div><label className="label">{t("Нэр")}</label><input className="input" value={o.name} onChange={(e) => setO({ ...o, name: e.target.value })} /></div>
+              <div className="grid grid-cols-2 gap-3">
+                <div><label className="label">{t("Утас")}</label><input className="input" value={o.phone} onChange={(e) => setO({ ...o, phone: e.target.value })} /></div>
+                <div><label className="label">{t("И-мэйл")}</label><input type="email" className="input" value={o.email} onChange={(e) => setO({ ...o, email: e.target.value })} /></div>
+              </div>
+              <div><label className="label">{t("Хаяг")}</label><input className="input" value={o.address} onChange={(e) => setO({ ...o, address: e.target.value })} /></div>
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                <div><label className="label">{t("Валют")}</label><select className="input" value={o.currency} onChange={(e) => setO({ ...o, currency: e.target.value as "MNT" })}>{["MNT", "USD", "EUR", "CNY", "KRW"].map((c) => <option key={c}>{c}</option>)}</select></div>
+                <div><label className="label">{t("НӨАТ (%)")}</label><input type="number" min={0} max={30} className="input" value={o.vatPct} onChange={(e) => setO({ ...o, vatPct: Number(e.target.value) })} /></div>
+                <div><label className="label">{t("Ирэх цаг")}</label><input type="time" className="input" value={o.checkInTime} onChange={(e) => setO({ ...o, checkInTime: e.target.value })} /></div>
+                <div><label className="label">{t("Гарах цаг")}</label><input type="time" className="input" value={o.checkOutTime} onChange={(e) => setO({ ...o, checkOutTime: e.target.value })} /></div>
+              </div>
               {orgA.error && <p className="rounded-lg bg-rose-50 p-3 text-sm text-rose-700">{orgA.error}</p>}
               <button className="btn-primary" disabled={orgA.pending}>{t("Хадгалах")}</button>
             </fieldset>
             {!canOrg && <p className="text-xs text-slate-500">{t("Зөвхөн Эзэмшигч, Админ өөрчилнө.")}</p>}
           </form>
+        </section>
+      </div>
+
+      <div className="mt-6 grid gap-6 xl:grid-cols-2">
+        <section className="card animate-fade-up p-6">
+          <h2 className="font-semibold">{t("Салбар, байршил")}</h2>
+          <p className="mt-1 text-sm text-slate-500">{t("Өрөөнүүд салбараар бүлэглэгдэнэ. Шинэ салбарыг өрөө нэмэхдээ “Байршил” талбарт бичнэ.")}</p>
+          <ul className="mt-4 divide-y divide-slate-100 text-sm">
+            {properties.map((p) => (
+              <li key={p.name} className="flex items-center justify-between py-2.5">
+                <span><b>{p.name}</b> <span className="text-slate-500">· {t("{n} өрөө", { n: p.rooms })}</span></span>
+                {canOrg && <button className="text-xs text-brand-600 hover:underline" onClick={() => { const v = prompt(t("Салбарын шинэ нэр"), p.name); if (v && v !== p.name) orgA.exec(() => renameProperty(p.name, v), undefined, t("Хадгаллаа")); }}>{t("Нэр солих")}</button>}
+              </li>
+            ))}
+            {properties.length === 0 && <li className="py-4 text-slate-500">{t("Салбар алга")}</li>}
+          </ul>
+        </section>
+        <section className="card animate-fade-up p-6">
+          <h2 className="font-semibold">{t("Хэл")}</h2>
+          <p className="mt-1 text-sm text-slate-500">{t("Интерфэйсийн хэлийг хэрэглэгч бүр өөрөө сонгоно (Монгол / English).")}</p>
+          <div className="mt-4"><LangSwitch /></div>
         </section>
       </div>
 

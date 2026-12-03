@@ -1,44 +1,19 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { canAssignRole, roleRank, type Permission, type Role } from "@/lib/permissions";
-import { audit, authorize, ForbiddenError, hashPassword, type CurrentUser } from "@/lib/server/auth";
+import { canAssignRole, roleRank, type Role } from "@/lib/permissions";
+import { audit, hashPassword, type CurrentUser } from "@/lib/server/auth";
+import { run, UserError } from "@/lib/server/action";
+export type { Result } from "@/lib/server/action";
 import { db } from "@/lib/server/db";
 import { expirePayment, nextSaleNumber, publicPayment, settlePayment, startPayment } from "@/lib/server/payments";
 import { mockMarkPaid, qpayMock, QPayError } from "@/lib/server/qpay";
-import { getT } from "@/i18n/server";
-import type { Vars } from "@/i18n/translate";
-
-export type Result<T = undefined> = { ok: true; data?: T } | { ok: false; error: string };
-
-/** Эрх шалгаад үйлдэл гүйцэтгэнэ, алдааг хэрэглэгчид ойлгомжтой буцаана */
-async function run<T>(perm: Permission, fn: (u: CurrentUser) => Promise<T>): Promise<Result<T>> {
-  try {
-    const user = await authorize(perm);
-    const data = await fn(user);
-    revalidatePath("/admin", "layout");
-    return { ok: true, data };
-  } catch (e) {
-    const t = await getT();
-    if (e instanceof UserError) return { ok: false, error: t(e.message, e.vars) };
-    if (e instanceof ForbiddenError) return { ok: false, error: t(e.message) };
-    if (e instanceof z.ZodError) return { ok: false, error: t(e.issues[0].message) };
-    console.error(e);
-    return { ok: false, error: t("Серверийн алдаа гарлаа. Дахин оролдоно уу.") };
-  }
-}
-/** message нь монгол эх түлхүүр; run() орчуулна. Хувьсагчийг vars-аар дамжуулна. */
-class UserError extends Error {
-  constructor(message: string, readonly vars?: Vars) {
-    super(message);
-  }
-}
+import { findOverlap, findPromo, nextBookingNumber, roomQuote, upsertGuest } from "@/lib/server/pms";
+import { applyDiscount } from "@/lib/rates";
 
 const BOOKING_STATUSES = ["Хүлээгдэж буй", "Баталгаажсан", "Буудалласан", "Гарсан", "Цуцалсан"] as const;
 const ROOM_STATUSES = ["Сул", "Захиалгатай", "Цэвэрлэгээ", "Засвар"] as const;
 const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Огноо буруу");
-const nights = (a: string, b: string) => Math.max(1, Math.round((Date.parse(b) - Date.parse(a)) / 86_400_000));
 
 // ───────────── Захиалга (PMS) ─────────────
 
@@ -49,52 +24,82 @@ const bookingSchema = z
     email: z.union([z.literal(""), z.string().email("И-мэйл буруу")]),
     kind: z.enum(["room", "tour"]),
     roomId: z.string().optional(),
+    roomIds: z.array(z.string()).max(50).default([]),
+    groupName: z.string().trim().max(80).default(""),
     tourId: z.string().optional(),
     checkIn: date,
     checkOut: date,
-    guests: z.number().int().min(1).max(50),
+    guests: z.number().int().min(1).max(500),
     paid: z.number().int().min(0),
-    source: z.enum(["Ресепшн", "Утас", "Онлайн дэлгүүр", "Booking.com"]),
+    payMethod: z.enum(["Бэлэн", "Карт", "Шилжүүлэг", "QPay"]).default("Бэлэн"),
+    promoCode: z.string().trim().max(30).default(""),
+    source: z.enum(["Ресепшн", "Утас", "Онлайн дэлгүүр", "Booking.com", "Airbnb", "Аяллын агент"]),
     note: z.string().max(500).default(""),
   })
   .refine((d) => d.checkOut > d.checkIn, "Гарах огноо ирэх огнооноос хойно байх ёстой");
 
+/** Өрөө (нэг эсвэл групп) болон аяллын захиалга. Үнийг улирлын үнэ, урамшууллын кодоор серверт тооцно. */
 export async function createBooking(input: z.input<typeof bookingSchema>) {
   return run("bookings.manage", async (u) => {
     const d = bookingSchema.parse(input);
-    let total = 0;
-    if (d.kind === "room") {
-      const room = await db.room.findFirst({ where: { id: d.roomId, orgId: u.org.id } });
-      if (!room) throw new UserError("Өрөө сонгоно уу");
-      if (d.guests > room.capacity) throw new UserError("Энэ өрөө {n} хүний багтаамжтай", { n: room.capacity });
-      // Давхар захиалга шалгах
-      const overlap = await db.booking.findFirst({
-        where: { roomId: room.id, status: { in: ["Хүлээгдэж буй", "Баталгаажсан", "Буудалласан"] }, checkIn: { lt: d.checkOut }, checkOut: { gt: d.checkIn } },
-      });
-      if (overlap) throw new UserError("Өрөө {room} энэ хугацаанд захиалгатай байна (#{booking})", { room: room.number, booking: overlap.number });
-      total = room.price * nights(d.checkIn, d.checkOut);
-    } else {
-      const tour = await db.tour.findFirst({ where: { id: d.tourId, orgId: u.org.id } });
-      if (!tour) throw new UserError("Аялал сонгоно уу");
-      total = tour.price * d.guests;
-    }
-    if (d.paid > total) throw new UserError("Төлсөн дүн нийт дүнгээс их байна");
+    const orgId = u.org.id;
+    const promo = await findPromo(orgId, d.promoCode, new Date().toISOString().slice(0, 10));
+    if (d.promoCode && !promo) throw new UserError("Урамшууллын код хүчингүй байна");
 
-    const booking = await db.$transaction(async (tx) => {
-      const last = await tx.booking.findFirst({ where: { orgId: u.org.id }, orderBy: { number: "desc" } });
-      const b = await tx.booking.create({
-        data: {
-          orgId: u.org.id, number: (last?.number ?? 1000) + 1, guest: d.guest, phone: d.phone, email: d.email,
-          roomId: d.kind === "room" ? d.roomId : null, tourId: d.kind === "tour" ? d.tourId : null,
-          checkIn: d.checkIn, checkOut: d.checkOut, guests: d.guests, total, paid: d.paid, note: d.note,
-          status: d.paid >= total ? "Баталгаажсан" : "Хүлээгдэж буй", source: d.source,
-        },
-      });
-      if (b.roomId) await tx.room.update({ where: { id: b.roomId }, data: { status: "Захиалгатай" } });
-      return b;
+    type Line = { roomId: string | null; tourId: string | null; total: number; guests: number };
+    const lines: Line[] = [];
+    if (d.kind === "room") {
+      const ids = [...new Set(d.roomIds.length ? d.roomIds : d.roomId ? [d.roomId] : [])];
+      if (!ids.length) throw new UserError("Өрөө сонгоно уу");
+      const rooms = await db.room.findMany({ where: { id: { in: ids }, orgId } });
+      if (rooms.length !== ids.length) throw new UserError("Өрөө сонгоно уу");
+      const capacity = rooms.reduce((a, r) => a + r.capacity, 0);
+      if (d.guests > capacity) throw new UserError("Энэ өрөө {n} хүний багтаамжтай", { n: capacity });
+      let left = d.guests;
+      for (const room of rooms) {
+        const overlap = await findOverlap(room.id, d.checkIn, d.checkOut);
+        if (overlap) throw new UserError("Өрөө {room} энэ хугацаанд захиалгатай байна (#{booking})", { room: room.number, booking: overlap.number });
+        const q = await roomQuote(orgId, room, d.checkIn, d.checkOut);
+        const g = Math.max(1, Math.min(room.capacity, left));
+        left -= g;
+        lines.push({ roomId: room.id, tourId: null, total: q.total, guests: g });
+      }
+    } else {
+      const tour = await db.tour.findFirst({ where: { id: d.tourId, orgId } });
+      if (!tour) throw new UserError("Аялал сонгоно уу");
+      lines.push({ roomId: null, tourId: tour.id, total: tour.price * d.guests, guests: d.guests });
+    }
+    const discounts = lines.map((l) => (promo ? applyDiscount(l.total, promo.percent) : 0));
+    const grand = lines.reduce((a, l, i) => a + l.total - discounts[i], 0);
+    if (d.paid > grand) throw new UserError("Төлсөн дүн нийт дүнгээс их байна");
+    const groupName = lines.length > 1 ? d.groupName || d.guest : d.groupName;
+
+    const numbers = await db.$transaction(async (tx) => {
+      const guestId = await upsertGuest(tx, orgId, { name: d.guest, phone: d.phone, email: d.email });
+      let n = await nextBookingNumber(tx, orgId);
+      let payLeft = d.paid;
+      const out: number[] = [];
+      for (const [i, l] of lines.entries()) {
+        const total = l.total - discounts[i];
+        const paid = Math.min(payLeft, total);
+        payLeft -= paid;
+        const b = await tx.booking.create({
+          data: {
+            orgId, number: n++, guest: d.guest, phone: d.phone, email: d.email, guestId, roomId: l.roomId, tourId: l.tourId,
+            checkIn: d.checkIn, checkOut: d.checkOut, guests: l.guests, total, paid, note: d.note, groupName,
+            discount: discounts[i], promoCode: promo?.code ?? "", status: paid >= total ? "Баталгаажсан" : "Хүлээгдэж буй", source: d.source,
+          },
+        });
+        if (paid > 0)
+          await tx.folioEntry.create({ data: { orgId, bookingId: b.id, kind: "payment", description: "Урьдчилгаа", amount: paid, method: d.payMethod, userName: u.name } });
+        if (l.roomId) await tx.room.update({ where: { id: l.roomId }, data: { status: "Захиалгатай" } });
+        out.push(b.number);
+      }
+      if (promo) await tx.promo.update({ where: { id: promo.id }, data: { uses: { increment: 1 } } });
+      return out;
     });
-    await audit(u, u.org.id, "booking.create", `#${booking.number} ${booking.guest}`);
-    return booking.number;
+    await audit(u, orgId, "booking.create", `#${numbers.join(", #")} ${d.guest}${groupName ? ` (${groupName})` : ""}`);
+    return numbers[0];
   });
 }
 
@@ -106,24 +111,31 @@ export async function setBookingStatus(id: string, status: string) {
     await db.booking.update({ where: { id }, data: { status: s } });
     if (b.roomId) {
       const roomStatus = s === "Гарсан" ? "Цэвэрлэгээ" : s === "Цуцалсан" ? "Сул" : "Захиалгатай";
-      await db.room.update({ where: { id: b.roomId }, data: { status: roomStatus } });
+      await db.room.update({
+        where: { id: b.roomId },
+        data: { status: roomStatus, ...(s === "Гарсан" ? { hkStatus: "Бохир", hkUpdatedAt: new Date() } : {}) },
+      });
     }
     await audit(u, u.org.id, "booking.status", `#${b.number}: ${b.status} → ${s}`);
   });
 }
 
-export async function recordPayment(id: string, amount: number) {
+export async function recordPayment(id: string, amount: number, method = "Бэлэн") {
   return run("bookings.manage", async (u) => {
     const amt = z.number().int().positive("Дүн буруу").parse(amount);
+    const m = z.enum(["Бэлэн", "Карт", "Шилжүүлэг", "QPay"]).parse(method);
     const b = await db.booking.findFirst({ where: { id, orgId: u.org.id } });
     if (!b) throw new UserError("Захиалга олдсонгүй");
     if (amt > b.total - b.paid) throw new UserError("Үлдэгдлээс их дүн байна");
     const paid = b.paid + amt;
-    await db.booking.update({
-      where: { id },
-      data: { paid, status: paid >= b.total && b.status === "Хүлээгдэж буй" ? "Баталгаажсан" : b.status },
-    });
-    await audit(u, u.org.id, "booking.payment", `#${b.number}: +${amt}₮`);
+    await db.$transaction([
+      db.booking.update({
+        where: { id },
+        data: { paid, status: paid >= b.total && b.status === "Хүлээгдэж буй" ? "Баталгаажсан" : b.status },
+      }),
+      db.folioEntry.create({ data: { orgId: u.org.id, bookingId: id, kind: "payment", description: "Төлбөр", amount: amt, method: m, userName: u.name } }),
+    ]);
+    await audit(u, u.org.id, "booking.payment", `#${b.number}: +${amt}₮ ${m}`);
   });
 }
 
@@ -231,7 +243,12 @@ export async function posCheckout(input: z.input<typeof posSchema>) {
         },
       });
       // Өрөөнд бичсэн бол зочны тооцоонд (folio) нэмэгдэнэ
-      if (bookingId) await tx.booking.update({ where: { id: bookingId }, data: { total: { increment: total } } });
+      if (bookingId) {
+        await tx.booking.update({ where: { id: bookingId }, data: { total: { increment: total } } });
+        await tx.folioEntry.create({
+          data: { orgId: u.org.id, bookingId, kind: "charge", description: `POS S-${s.number}: ${lines.map((l) => `${l.name}×${l.qty}`).join(", ")}`.slice(0, 200), amount: total, userName: u.name },
+        });
+      }
       return s;
     });
     await audit(u, u.org.id, "pos.sale", `S-${sale.number} ${total}₮ ${d.method}`);
@@ -308,7 +325,10 @@ export async function refundSale(id: string) {
         items: { create: [{ name: `Буцаалт S-${s.number}`, qty: 1, price: -s.total }] },
       },
     });
-    if (s.bookingId) await db.booking.update({ where: { id: s.bookingId }, data: { total: { decrement: s.total } } });
+    if (s.bookingId) {
+      await db.booking.update({ where: { id: s.bookingId }, data: { total: { decrement: s.total } } });
+      await db.folioEntry.create({ data: { orgId: u.org.id, bookingId: s.bookingId, kind: "charge", description: `Буцаалт S-${s.number}`, amount: -s.total, userName: u.name } });
+    }
     await audit(u, u.org.id, "sale.refund", `S-${s.number} ${s.total}₮`);
   });
 }

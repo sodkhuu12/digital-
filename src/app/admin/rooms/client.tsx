@@ -85,7 +85,7 @@ export function RoomsClient({ rooms, canEdit }: { rooms: Room[]; canEdit: boolea
               <datalist id="props">{properties.map((p) => <option key={p} value={p} />)}</datalist>
             </div>
             <div className="grid grid-cols-2 gap-3">
-              <div><label className="label">{t("Үнэ / шөнө (₮)")}</label><input type="number" min={1} step={1000} className="input" value={edit.price} onChange={(e) => setEdit({ ...edit, price: Number(e.target.value) })} /></div>
+              <div><label className="label">{t("Үнэ / шөнө (₮)")}</label><input type="number" min={1} className="input" value={edit.price} onChange={(e) => setEdit({ ...edit, price: Number(e.target.value) })} /></div>
               <div><label className="label">{t("Багтаамж")}</label><input type="number" min={1} className="input" value={edit.capacity} onChange={(e) => setEdit({ ...edit, capacity: Number(e.target.value) })} /></div>
             </div>
             {save.error && <p className="rounded-lg bg-rose-50 p-3 text-sm text-rose-700">{save.error}</p>}
